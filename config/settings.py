@@ -136,6 +136,14 @@ STATIC_URL = "static/"
 STATICFILES_DIRS = [BASE_DIR / "assets"]
 
 
+# Uploaded media (product images). Served by runserver only when DEBUG is
+# on; in production the web server must serve MEDIA_ROOT at MEDIA_URL.
+
+MEDIA_ROOT = env.path("MEDIA_ROOT", default=BASE_DIR / "media")
+
+MEDIA_URL = "media/"
+
+
 # Tailwind CSS + DaisyUI (django-tailwind-cli, standalone binary — no Node.js)
 
 TAILWIND_CLI_USE_DAISY_UI = True

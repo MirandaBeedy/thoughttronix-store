@@ -106,6 +106,16 @@ class ManageProductUpdateView(StaffRequiredMixin, SuccessMessageMixin, UpdateVie
     success_message = "“%(name)s” saved."
     extra_context = {"section": "products"}
 
+    def get_context_data(self, **kwargs):
+        # A failed submission has already copied the rejected values onto
+        # self.object, so the image preview reads a fresh copy from the
+        # database: it always shows what is actually saved.
+        context = super().get_context_data(**kwargs)
+        context["saved_product"] = Product.objects.select_related("category").get(
+            pk=self.object.pk
+        )
+        return context
+
 
 class ManageProductDeleteView(StaffRequiredMixin, SuccessMessageMixin, DeleteView):
     model = Product

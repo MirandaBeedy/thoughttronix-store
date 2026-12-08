@@ -1,5 +1,7 @@
 from django.contrib import admin
+from django.db import models
 
+from .images import ProductImageFormField
 from .models import Category, Product, Tag
 
 
@@ -23,3 +25,5 @@ class ProductAdmin(admin.ModelAdmin):
     list_filter = ("category", "is_available", "tags")
     search_fields = ("name", "description")
     prepopulated_fields = {"slug": ("name",)}
+    # Same image rules and messages as the back office (products/images.py).
+    formfield_overrides = {models.ImageField: {"form_class": ProductImageFormField}}

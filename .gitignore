@@ -9,6 +9,10 @@ __pycache__/
 # Django
 db.sqlite3
 staticfiles/
+media/
+
+# Source artwork for import_product_images — never committed
+product-images/
 
 # Tailwind (downloaded CLI binary and compiled CSS)
 .django_tailwind_cli/

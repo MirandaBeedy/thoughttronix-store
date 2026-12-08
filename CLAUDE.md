@@ -8,6 +8,8 @@ A server-rendered Django 6 storefront and back office. The PRD (`prd/core-platfo
 - `uv run python manage.py migrate` — apply migrations
 - `uv run python manage.py seed` — reset the database to the demo world
   (destructive, idempotent)
+- `uv run python manage.py import_product_images <folder>` — attach product
+  images from a folder of source artwork (idempotent; run after `seed`)
 - `uv run python manage.py tailwind runserver` — dev server + Tailwind watch
 - `uv run python manage.py tailwind build` — compile production CSS
 - `uv run pytest` — run the test suite
@@ -20,7 +22,12 @@ A server-rendered Django 6 storefront and back office. The PRD (`prd/core-platfo
   `job_title`). Roles are Django's own vocabulary: customers are plain users,
   employees are `is_staff`, the admin is `is_superuser`. No role field, no Groups.
 - `products/` — catalog (`Category`, `Product`, `Tag`), its back-office CRUD,
-  and the `seed` command
+  and the `seed` and `import_product_images` commands. `products/images.py`
+  is a helper module (like `orders/validators.py`): the product-image upload
+  rules (`validate_product_image`) and WebP optimization
+  (`optimize_product_image`). Uploads live under `MEDIA_ROOT` (`media/`,
+  gitignored); `Product.display_image_url` falls back to the category
+  placeholder.
 - `orders/` — cart, checkout, coupons, orders, and back-office order and
   coupon management (`plans/coupons.md` records the coupon design)
 - `dashboard/` — the staff analytics dashboard

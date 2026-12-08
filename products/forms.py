@@ -10,6 +10,7 @@ from decimal import Decimal
 
 from django import forms
 
+from .images import ProductImageFormField
 from .models import Category, Product, Tag
 
 
@@ -20,7 +21,12 @@ class StyledModelForm(forms.ModelForm):
         super().__init__(*args, **kwargs)
         for field in self.fields.values():
             widget = field.widget
-            if isinstance(widget, forms.CheckboxInput):
+            if isinstance(widget, forms.ClearableFileInput):
+                widget.attrs["class"] = "file-input w-full"
+                widget.clear_checkbox_label = "Remove image"
+                widget.initial_text = "Current image"
+                widget.input_text = "Replace with"
+            elif isinstance(widget, forms.CheckboxInput):
                 widget.attrs["class"] = "toggle toggle-primary"
             elif isinstance(widget, forms.Textarea):
                 widget.attrs["class"] = "textarea w-full"
@@ -53,7 +59,22 @@ class ProductForm(StyledModelForm):
             "category",
             "tags",
             "is_available",
+            "image",
         ]
+        field_classes = {"image": ProductImageFormField}
+
+    @property
+    def image_not_saved(self) -> bool:
+        """True when a chosen image was discarded because the form failed.
+
+        Browsers can't keep a file selection across a failed submission,
+        so the template tells the user to choose the image again.
+        """
+        return (
+            self.is_bound
+            and bool(self.errors)
+            and bool(self.files.get(self.add_prefix("image")))
+        )
 
 
 class CategoryForm(StyledModelForm):

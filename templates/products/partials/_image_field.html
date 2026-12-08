@@ -1,0 +1,22 @@
+{# The back-office product image field: framed preview of the saved image, #}
+{# the file input (with "Remove image" on edit), help, and errors. #}
+<div>
+  <label class="label mb-1" for="{{ field.id_for_label }}">{{ field.label }}</label>
+  {% if saved_product %}
+    <div class="mb-3 w-40 overflow-hidden rounded-box">
+      {% include "products/partials/_product_image.html" with product=saved_product %}
+    </div>
+  {% endif %}
+  {% if form.image_not_saved %}
+    <div role="alert" class="alert alert-warning mb-3 text-sm">
+      <span>The image you chose was not saved. Please choose it again before saving.</span>
+    </div>
+  {% endif %}
+  {{ field }}
+  {% if field.help_text %}
+    <p class="mt-1 text-xs opacity-60">{{ field.help_text|linebreaksbr }}</p>
+  {% endif %}
+  {% for error in field.errors %}
+    <p class="mt-1 text-sm text-error">{{ error }}</p>
+  {% endfor %}
+</div>

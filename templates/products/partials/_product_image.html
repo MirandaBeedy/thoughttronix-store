@@ -1,0 +1,10 @@
+{# A product's image — or its category placeholder — in the fixed 4:5 frame. #}
+{# object-contain: nothing is ever cropped. Pass lazy=True in grids. #}
+{# Real images are described by the product name; placeholders are decorative. #}
+<div class="aspect-[4/5] w-full bg-base-200">
+  <img src="{{ product.display_image_url }}"
+       alt="{% if product.has_display_image %}{{ product.name }}{% endif %}"
+       width="800" height="1000"
+       {% if lazy %}loading="lazy" decoding="async"{% endif %}
+       class="h-full w-full object-contain" />
+</div>
