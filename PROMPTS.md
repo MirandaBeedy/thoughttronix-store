@@ -28,6 +28,97 @@ Each entry has this shape:
     - **Deviations:** recommendations overridden, follow-up questions asked
     - **Sideways:** failures, wrong turns, and how they were caught
 
+## 2026-12-09 — Account Security Center: Phase 1, email at signup
+
+One Claude Code session on Dec 9, 2026. Prompts are quoted word for word,
+with paragraph breaks joined. The session built Phase 1 of
+`plans/account-security.md`, walked through manual browser verification,
+and cleaned the test data out of the tracked `db.sqlite3`. Nothing was
+committed.
+
+### Prompts
+1. "@prd/account-security.md @plans/account-security.md Do Phase 1."
+2. "How can I manually verify this phase in the browser?"
+3. "I completed the manual browser verification for Phase 1. All checks
+   performed passed. I created tester1 with tester1@tester.com, verified
+   required email validation, visible password requirements, successful
+   signup and login, lowercase email normalization through Django Admin,
+   duplicate email rejection through both admin and signup, successful login
+   after clearing tester1's email, and preservation of the existing
+   customer's six orders. Phase 1 is approved. Before committing, help me
+   safely clean up the temporary test data and handle the tracked
+   db.sqlite3 without losing existing products, images, accounts, or
+   orders. Do not run seed or begin Phase 2. Append a session log to
+   PROMPTS.md at the repo root, under today's date, newest entry at the
+   top. Record every prompt I gave you this session, in order, including
+   any corrections. End the entry with a short summary: the outcome, any
+   places where I deviated from a recommended answer or asked follow-up
+   questions, and anything that went sideways. Do not commit anything yet."
+
+### Summary
+- **Outcome:**
+  - Model (`accounts/models.py`): a `normalize_email()` helper, plus
+    `User.save()` now trims and lowercases the email. A case-insensitive
+    `UniqueConstraint(Lower("email"))`, named `unique_user_email_ci`,
+    applies only to non-blank emails. Its violation message is "An account
+    with this email already exists." `Meta` inherits from
+    `AbstractUser.Meta` so the model's existing options don't change.
+  - Migration: `accounts/migrations/0003_user_email_unique_ci.py`, which
+    only adds the constraint.
+  - Form (`accounts/forms.py`): `SignupForm` gains a required `email`
+    between username and password, and a `clean_email` that normalizes it
+    and rejects case-insensitive duplicates with the friendly message.
+  - Templates: no change. `signup.html` already renders field help text,
+    so the validator-generated password requirements were already shown.
+  - Admin: no code change. Model validation of the constraint gives the
+    friendly duplicate message, and `save()` lowercases.
+  - Tests: the two existing signup tests in `accounts/tests.py` now post
+    an email. The new `accounts/test_email.py` (15 tests) covers
+    normalization, the constraint (including via bulk update), multiple
+    blank emails, the friendly validation message, sign-in without an
+    email, the admin path (real POSTs), and signup's required, duplicate,
+    lowercase, and password-requirements behavior. Full suite: 417 passed.
+    `ruff check` clean.
+  - Migration check: the agent applied 0003 to a scratch copy of the
+    committed snapshot first (clean, all 12 users unchanged), leaving the
+    real `db.sqlite3` for the user to migrate. The user then ran
+    `migrate` for the browser check.
+  - Manual verification (user): all checks passed, as listed in prompt 3.
+    Phase 1 approved.
+  - Database cleanup: before any change, the agent backed up the live DB
+    and diffed every table against `HEAD:db.sqlite3`. Inside one
+    transaction it deleted `tester1` (no orders, addresses, or carts), the
+    two admin log entries for tester1's email edits, and one leftover
+    browser session (the snapshot has none). A row-by-row diff afterward
+    showed the DB matching the snapshot except for the 0003 migration row,
+    the new unique index, and `last_login` timestamps on `admin` and
+    `customer` from the browser test, which were left as they were.
+    Integrity check: ok. Products (35, 13 with images), orders (56),
+    order items, coupons, addresses, and all 12 seeded accounts are
+    intact. `media/` is unchanged. Seed was not run.
+  - Log: this entry added to `PROMPTS.md`.
+- **Deviations:**
+  - Prompt 2 was a follow-up question. The agent's walkthrough suggested
+    `New@Example.COM` as the signup email. The user signed up with
+    `tester1@tester.com` and checked lowercasing through the admin.
+  - The walkthrough also suggested blanking the `employee` email to show
+    that several blank emails can coexist. The user instead cleared
+    tester1's email and confirmed sign-in still worked. Multiple blank
+    emails are still covered by an automated test, and `employee` kept its
+    seeded email.
+  - The walkthrough offered `git checkout db.sqlite3` or `seed` as ways to
+    reset afterward. The user ruled out `seed` and asked for a targeted
+    cleanup instead. That keeps the snapshot migrated to match the new
+    code, rather than reverting it to a pre-0003 database.
+- **Sideways:**
+  - The full test run hit the 2-minute foreground timeout and moved to
+    the background. The agent then tried to watch it with the Monitor
+    tool without loading its schema first, and the call failed. It waited
+    for the completion notification instead, and the suite passed.
+  - `ruff format` reformatted `accounts/test_email.py` once. There were
+    no lint errors.
+  - No code corrections were needed after review.
+
 ## 2026-12-08 — Account Security Center: `/prd-to-plan` implementation plan
 
 One Claude Code session on Dec 8, 2026, started after `/clear`. Prompts are

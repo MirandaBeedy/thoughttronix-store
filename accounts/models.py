@@ -3,9 +3,16 @@ from typing import Any
 
 from django.contrib.auth.models import AbstractUser
 from django.db import models
+from django.db.models.functions import Lower
 
 # The two roles a saved address can play — at checkout, and as a default.
 ADDRESS_KINDS = ("shipping", "billing")
+
+
+def normalize_email(email: str | None) -> str:
+    """The stored form of an email: surrounding whitespace trimmed, all
+    lowercase. ``None`` becomes the empty string (no email on file)."""
+    return (email or "").strip().lower()
 
 
 class User(AbstractUser):
@@ -18,6 +25,10 @@ class User(AbstractUser):
     a single FK can hold only one value, so "two default shipping
     addresses" is impossible by construction. Deleting an address that is
     a default simply empties the slot (``SET_NULL``).
+
+    Email stays optional at the model level (older accounts may have
+    none), but ``save()`` stores it trimmed and lowercased, and a database
+    constraint keeps every non-blank email unique regardless of case.
     """
 
     # Nullable per the PRD: an absent job title is unknown, not empty.
@@ -36,6 +47,24 @@ class User(AbstractUser):
         on_delete=models.SET_NULL,
         related_name="+",
     )
+
+    class Meta(AbstractUser.Meta):
+        constraints = [
+            # Case-insensitive: "Ada@Example.com" and "ada@example.com" are
+            # the same address. Blank emails are exempt, so any number of
+            # older accounts may have none.
+            models.UniqueConstraint(
+                Lower("email"),
+                name="unique_user_email_ci",
+                condition=~models.Q(email=""),
+                violation_error_message="An account with this email already exists.",
+            ),
+        ]
+
+    def save(self, *args, **kwargs):
+        # Normal saves only: bulk queryset updates and raw SQL bypass this.
+        self.email = normalize_email(self.email)
+        super().save(*args, **kwargs)
 
     def default_address(self, kind: str) -> "Address | None":
         """The default address for ``kind`` (``"shipping"`` or ``"billing"``)."""
