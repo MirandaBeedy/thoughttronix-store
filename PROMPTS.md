@@ -28,6 +28,624 @@ Each entry has this shape:
     - **Deviations:** recommendations overridden, follow-up questions asked
     - **Sideways:** failures, wrong turns, and how they were caught
 
+## 2026-12-08 — Product images: implementation, import, verification, commit, and reflection
+
+One Claude Code session on Dec 8, 2026, started after `/clear` from the
+`HANDOFF.md` written at the end of the design interview (same transcript,
+`1fd5a0cf-260b-4764-b99e-aa393069ce91`). Prompts are quoted word for word,
+with paragraph breaks, list items, and code lines joined; the two HTML
+`<form>` tags in prompts 11–12 are wrapped in backticks so they display.
+Prompts 6–12 cover the Homework 5 reflection: code lookups, two accidental
+edits, and adding the user's own answers to `REFLECTION.md`.
+
+### Prompts
+1. "@HANDOFF.md Implement this feature"
+2. "Apply the database migration and run the import_product_images command
+   using the existing product-images folder. Do not run seed or reset the
+   database. Confirm that all 12 mapped product images were successfully
+   imported. Delete the temporary HANDOFF.md now that implementation is
+   complete. Provide me with a manual browser verification plan for the
+   product image feature, including how to start the development server. Do
+   not commit, push, or make any additional enhancements yet."
+3. "Manual browser verification is complete. I verified the catalog, product
+   detail pages, portrait and landscape images, category placeholders, and
+   the back-office image upload form. I also attempted to upload a 300 × 300
+   pixel image and confirmed that the application rejected it with a clear
+   error message while retaining the original product image. Commit and push
+   the completed product image feature with the commit message "Add product
+   image feature". Do not include PROMPTS.md, REFLECTION.md, db.sqlite3,
+   media/, product-images/, or HANDOFF.md in this commit. The documentation
+   and grading snapshot will be committed separately as required by the
+   assignment. Do not run seed or make additional changes. Confirm the commit
+   hash and successful push."
+4. "Read the standard session logging prompt in the header of PROMPTS.md and
+   follow it to record our product images implementation session. Include
+   the implementation, 404 passing tests, database migration, successful
+   import of all 12 provided product images, manual browser verification,
+   rejection of the 300 × 300 pixel test image, and successful feature commit
+   and push. Also record that I manually created a new product named EchoPaw
+   through the back office, uploaded an AI-generated image, and verified that
+   it displays correctly in both the catalog and product detail page. Do not
+   commit, push, run seed, or modify any application code. Confirm when the
+   session log is complete."
+5. "Add the following AI image generation information to the Product Images
+   implementation session entry in PROMPTS.md. **AI Image Generation —
+   EchoPaw** Tool used: ChatGPT Image Generation Purpose: Generate a product
+   image for EchoPaw, my newly invented ThoughtTronix product. **Image
+   generation prompt:** Create a photorealistic futuristic product
+   advertisement for EchoPaw, an advanced smart dog collar that translates
+   canine vocalizations and emotional signals into human language. Feature a
+   dog wearing a sleek black technological collar with subtle glowing sensors.
+   The dog should look happy, alert, expressive, and looking at its human
+   owner who is using a cellular futuristic device to retrieve the message the
+   dog is relaying to them. Set the dog and its human in a futuristic home
+   with cinematic lighting and a softly blurred background. Keep the entire
+   collar clearly visible. Use premium commercial photography, realistic
+   details, and a dark science-fiction aesthetic. Portrait 4:5 composition. No
+   text, lettering, logos, or watermarks. **Image revision prompts (if
+   applicable):** Create a photorealistic futuristic product advertisement for
+   EchoPaw, an advanced smart dog collar that translates canine vocalizations
+   and emotional signals into human language. Feature a dog wearing a sleek
+   black technological collar with subtle glowing sensors. The dog should look
+   happy, alert, expressive, and looking at its human owner who is using a 
+   device to receive the message the dog is relaying to them. Include the
+   message the human is receiving from the dog. Set the dog and its human in a
+   futuristic home with cinematic lighting and a softly blurred background.
+   Keep the entire collar clearly visible. Use premium commercial photography,
+   realistic details, and a dark science-fiction aesthetic. Portrait 4:5
+   composition. No text, lettering, logos, or watermarks. Preserve my exact
+   prompt wording. Do not modify previous session logs, commit, or push
+   anything yet."
+6. "Yes, add my previous request as prompt 5 in the implementation session
+   log. Remove the duplicate AI Image Generation heading while preserving the
+   exact wording of both image generation prompts. Next, I am working on
+   Question 2 of my Homework 5 reflection. Locate the following in the current
+   implementation: 1. The ImageField added to the Product model. Provide the
+   exact code, filename, line numbers, and the definition of any constant used
+   for upload_to. 2. The opening form tag used to upload a product image
+   through the back office. Provide the exact code, filename, and line number.
+   Explain in beginner-friendly terms what upload_to does and why
+   enctype="multipart/form-data" is necessary. Do not write my reflection for
+   me. Do not modify any files other than the requested PROMPTS.md update. Do
+   not commit, push, or run seed."
+7. "I accidentally changed the indentation of the ImageField in
+   products/models.py while reviewing the code. I have corrected it and saved
+   the file. Verify that products/models.py matches the previously committed
+   version and that PROMPTS.md is the only modified file in the repository. Do
+   not modify any files, commit, push, or run seed. Report the results."
+8. "I accidentally deleted the contents of
+   templates/products/manage_product_form.html while reviewing the code for my
+   reflection. Restore only templates/products/manage_product_form.html from
+   the current HEAD commit. Verify that the restored file matches the
+   committed version and that PROMPTS.md is the only modified file in the
+   repository. Do not modify any other files, commit, push, run seed, or
+   change the database or media files."
+9. "I am working on Question 3 of my Homework 5 reflection. Follow the actual
+   uploaded image for my invented product, EchoPaw, through the application.
+   Provide the following: 1. The exact file path where the EchoPaw image is
+   stored on disk. Confirm that the file exists. 2. The exact value stored in
+   the database for EchoPaw's image. 3. The exact URL the browser requests to
+   display the image. For each of these, identify the Django field or setting
+   that determines it, including the filename, line number, and relevant code.
+   Also locate the code that allows Django to serve uploaded media files while
+   running the development server. Provide the exact code, filename, line
+   numbers, and a beginner-friendly explanation of how it works. Use the
+   actual EchoPaw database record and image file, not hypothetical examples.
+   Do not write my reflection for me, modify any files, commit, push, or run
+   seed."
+10. "Add a new section titled "Product Images" at the top of REFLECTION.md for
+    Homework 5. Use my reflection answers provided below. Preserve my wording
+    exactly, including the code snippets, file paths, and line numbers. Format
+    the answers appropriately using Markdown. Preserve all previous homework
+    reflection sections. Do not modify any other files, commit, push, or run
+    seed. Here are my reflection answers:"
+11. "Question 1: During the /grill-me session, Claude asked how I wanted
+    product images to be resized and displayed. I agreed with Claude's
+    recommendation to preserve the original aspect ratio and only shrink
+    images rather than enlarge them. However, I disagreed with its
+    recommendation to crop images in the catalog and display the full image on
+    the product detail page. While I understood that cropping would create a
+    more uniform appearance, I felt that customers being able to see the
+    entire product was more important than filling the entire image frame.
+    Instead, I chose to use consistent 4:5 frames with object-contain and a
+    neutral background that matched the existing website design. This allowed
+    the catalog to maintain a consistent appearance without cutting off or
+    distorting product images. During my manual browser verification, I was
+    able to confirm that both portrait and landscape images were fully visible
+    while maintaining consistent catalog layouts. Question 2: image =
+    models.ImageField( upload_to=IMAGE_UPLOAD_DIR, max_length=255, blank=True,
+    validators=[validate_product_image], help_text=IMAGE_HELP_TEXT, ) It
+    upload_to value tells Django where to store product images within the
+    media folder. In the code, IMAGE_UPLOAD_DIR is defined as “products” in
+    line 21. Meaning, the uploaded images are stored in the media/products
+    folder. `<form method="post" enctype="multipart/form-data" class="mt-2
+    space-y-4">` The enctype=”multipart/form-data” line is needed because we
+    are submitting an image file with other product information. Without this
+    part of the code, the form will not send the actual image contents to the
+    server, and Django wouldn’t be able to save the image. Question 3: 1. The
+    path where the image file is stored on disk is:
+    C:\Users\Randa.2\CIDM3312\thoughttronix-store\media\products\echopaw-a494d9b2.webp
+    The MEDIA_ROOT setting, located in config/settings.py, determines where
+    uploaded files are stored. In the application, this defaults to the media
+    folder in the project. Django combines the location with the relative file
+    path stored in the database. 2. The value stored in the database for the
+    image is: products\echopaw-a494d9b2.webp The ImageField, located in
+    products/models.py, stores the relative path to the image rather than the
+    image itself. The IMAGE_UPLOAD_DIR constant determines the subfolder, the
+    code name = f"{IMAGE_UPLOAD_DIR}/{self.slug}-{digest}.webp" generates the
+    filename using the slug and the WebP file extension. 3. The URL the
+    browser requests to display the image is:
+    /media/products/exhopaw-a494d9b2.webp The MEDIA_URL setting, located in
+    config/settings.py determines the URL prefix for uploaded media files.
+    Django combines this with the image path stored in the database to create
+    the  URL the browser uses to access the image. In config/urls.py, the code
+    urlpatterns += static(settings.MEDIA_URL,
+    document_root=settings.MEDIA_ROOT) allows Django to serve uploaded media
+    files. Connecting the media URL to the folder where the image files are
+    stored. The browser requests an image, Django uses this route to locate
+    the file and serve it to the browser. This only works when DEBUG is
+    enabled and is intended for development."
+12. "For Question 2: Question 2: Products/models.py, Lines 91-97 image =
+    models.ImageField( upload_to=IMAGE_UPLOAD_DIR, max_length=255, blank=True,
+    validators=[validate_product_image], help_text=IMAGE_HELP_TEXT, ) The
+    upload_to value tells Django where to store product images within the
+    media folder. In the code, IMAGE_UPLOAD_DIR is defined as “products” in
+    line 21. Meaning, the uploaded images are stored in the media/products
+    folder. Templates/products/manage_product_form.html, Line 13 `<form
+    method="post" enctype="multipart/form-data" class="mt-2 space-y-4">` The
+    enctype=”multipart/form-data” portion is needed because we are submitting
+    an image file with other product information. Without this part of the
+    code, the form will not send the actual image contents to the server, and
+    Django wouldn’t be able to save the image. For Question 3: • Correct the
+    database value to products/echopaw-a494d9b2.webp. • Correct the URL to
+    /media/products/echopaw-a494d9b2.webp. • Leave the Windows file path
+    unchanged. Preserve all other wording and previous reflection sections. Do
+    not rewrite my answers. Confirm that only REFLECTION.md and PROMPTS.md are
+    modified. Do not commit, push, or run seed."
+13. "Read the standard session logging prompt in the header of PROMPTS.md and
+    follow it to finalize the Homework 5 implementation session log. Update
+    the existing session entry to include the remaining prompts, reflection
+    research, verification, accidental file edits and restorations, and
+    reflection updates. Preserve the completed design session log and the
+    documented AI image generation tool and prompts for EchoPaw. Ensure the
+    log accurately reflects my actual prompts, decisions, outcomes,
+    deviations, and any issues encountered. Do not create duplicate session
+    entries or modify REFLECTION.md or application files. Do not commit, push,
+    or run seed."
+
+### Summary
+- **Outcome:**
+  - Implementation (prompt 1), following the 18 handoff decisions:
+    `uv add pillow` (Pillow 13.0.0); a new helper module `products/images.py`
+    (named constants, the verbatim three-line help text,
+    `validate_product_image`, `optimize_product_image`, and a form field that
+    gives the back office and the admin the same messages and an `accept`
+    list of JPEG/PNG/WebP); an optional `Product.image` with the validator
+    attached; `Product.save()` validating and optimizing new uploads into
+    `products/<slug>-<8-char hash>.webp`, never reprocessing stored images,
+    and deleting replaced or cleared files only via `transaction.on_commit`
+    and only when no other product references them; a `post_delete` hook for
+    product deletes; `display_image_url` / `has_display_image` sharing one
+    cached storage check; a shared 4:5 `object-contain` frame partial used by
+    the catalog (lazy, async), detail page (eager) and back-office preview;
+    `ProductForm` with the image field, multipart form, "Remove image", and a
+    "choose it again" notice on any failed submission; the
+    `import_product_images <folder>` command with the 12-file mapping;
+    `MEDIA_ROOT`/`MEDIA_URL` settings, DEBUG-only media serving, `.gitignore`
+    entries, `.env.example`, README and CLAUDE.md updates; an autouse
+    temporary-`MEDIA_ROOT` fixture in `conftest.py`; and migration
+    `0004_product_image`. `seed` is unchanged.
+  - Tests: 55 new tests in `products/test_images.py` (validation, optimization,
+    lifecycle, fallback and alt text, back office, admin, import command, all
+    with generated images). Full suite **404 passed** (349 before). `ruff
+    check` and `ruff format --check` clean. Before importing, the agent also
+    ran the 12 real source files through validation and optimization in
+    memory: all passed, shrinking 1.7–2.5 MB PNGs to 43–159 KB WebP.
+  - Migration and import (prompt 2): `migrate` applied
+    `products.0004_product_image` to the existing database without seeding.
+    The import reported "12 imported, 0 unchanged, 0 failed"; an independent
+    check confirmed 12 products with an existing image file and 12 `.webp`
+    files in `media/products/`. The other 22 products keep their
+    placeholders. `HANDOFF.md` was deleted, and the agent gave a ten-step
+    manual browser verification plan starting with
+    `uv run python manage.py tailwind runserver`.
+  - Manual verification (user, reported in prompt 3): catalog, product detail
+    pages, portrait and landscape images, category placeholders, and the
+    back-office upload form all checked out. A 300 × 300 pixel upload was
+    rejected with a clear message, and the original product image was kept.
+  - Commit and push (prompt 3): only the 23 feature files were staged; commit
+    `3f7505b` "Add product image feature" was pushed to `origin/main`
+    (`e3e20a9..3f7505b`). `PROMPTS.md` stayed uncommitted; `db.sqlite3`,
+    `media/` and `product-images/` are gitignored; `REFLECTION.md` was
+    unchanged.
+  - Afterwards (user, reported in prompt 4): the user created a new product,
+    EchoPaw, through the back office, uploaded an AI-generated image, and
+    verified it displays correctly in both the catalog and its detail page.
+    The agent did not observe this step itself.
+  - Log updates (prompts 4–6): this entry was written (prompt 4); the EchoPaw
+    image generation tool and prompts were added as their own section
+    (prompt 5), checked by script to match the user's wording exactly; then
+    prompt 5 was added to the prompt list and a duplicated heading removed
+    (prompt 6).
+  - Reflection research, Question 2 (prompt 6): the agent located the
+    `ImageField` (`products/models.py:91–97`), the `IMAGE_UPLOAD_DIR =
+    "products"` constant (line 21) and its second use in the filename (line
+    154), and the multipart `<form>` tag
+    (`templates/products/manage_product_form.html:13`), and explained
+    `upload_to` and `enctype="multipart/form-data"` for a beginner. It did
+    not write the reflection.
+  - Accidental edit 1 (prompt 7): the user had changed and then restored the
+    `ImageField` indentation. The agent verified `products/models.py` matched
+    HEAD (no `git diff`, identical blob hash) and that `PROMPTS.md` was the
+    only modified file. Nothing was changed.
+  - Accidental edit 2 (prompt 8): `templates/products/manage_product_form.html`
+    had been emptied (0 bytes). The agent restored only that file with
+    `git restore --source=HEAD`, then verified it matched HEAD (no diff,
+    identical blob hash, form tag back on line 13) and that `PROMPTS.md` was
+    again the only modified file.
+  - Reflection research, Question 3 (prompt 9), using EchoPaw's real record
+    (id 35, slug `echopaw`): file on disk
+    `media\products\echopaw-a494d9b2.webp` (105,034 bytes, WebP 800×1000);
+    database value `products/echopaw-a494d9b2.webp` (read directly from
+    SQLite); browser URL `/media/products/echopaw-a494d9b2.webp` (confirmed in
+    the rendered detail page). Each was tied to its source: `MEDIA_ROOT`
+    (`config/settings.py:142`), the field and filename code
+    (`products/models.py`), `MEDIA_URL` (`config/settings.py:144`), and
+    `display_image_url`. The dev-server media route
+    (`config/urls.py:20–22`, `static(settings.MEDIA_URL, ...)`) was explained
+    and tested read-only: the URL returned 200 `image/webp` with the file's
+    exact byte count, served by `django.views.static.serve`.
+  - Reflection (prompts 10–12): a "Product Images" section was added at the
+    top of `REFLECTION.md` with the user's own answers, formatted in
+    Markdown (bold question labels, code blocks, a numbered list for
+    Question 3) without changing the wording. Prompt 12 replaced Question 2
+    with the user's revised text (file and line labels added, "It" changed
+    to "The", "line" changed to "portion") and corrected Question 3's
+    database value and URL. Earlier reflection sections were untouched (git
+    showed additions only).
+  - End state: `PROMPTS.md` and `REFLECTION.md` modified and uncommitted;
+    no application files changed since commit `3f7505b`; seed never run.
+- **Deviations:**
+  - No recommendation was overridden; the implementation followed the
+    handoff's decisions as written.
+  - Choices the agent made where the design was silent, all reported to the
+    user: EXIF orientation is applied so phone photos display upright; images
+    large enough to trip Pillow's bomb check (over about 89 million pixels)
+    get a "far too many pixels" message without exact dimensions, because
+    Pillow checks before the 8,000 px check can run; SVG and HEIC get the
+    generic "couldn't be read as an image" message; a failed database save
+    removes the newly written file; the file-size message rounds up so a
+    file just over 5 MB never reads "5.0 MB".
+  - The agent offered to save the design as `plans/product-images.md` and
+    to start the dev server; the user did neither and ran the browser check
+    personally instead.
+  - The user's exclusion list for the commit didn't mention `README.md` or
+    `CLAUDE.md`, so they went into the feature commit. The agent flagged this
+    after the push in case they were meant for the separate documentation
+    commit; the user didn't follow up.
+  - Prompt 5 wasn't originally added to the prompt list because the request
+    was only for the generation details; the agent pointed out the log's
+    "record every prompt" rule, and the user asked for it to be added
+    (prompt 6).
+  - The reflection answers are the user's own. The agent only researched the
+    code (prompts 6 and 9) and formatted the answers (prompts 11–12).
+  - After prompt 11 the agent kept the answers exactly as written and listed
+    four differences from the project instead of fixing them: the database
+    value written with a backslash (`products\echopaw-...`), the URL typo
+    "exhopaw", "It upload_to value", and a mismatched curly quote in
+    `enctype=”multipart/form-data”`. The user fixed the first three in
+    prompt 12 (the backslash and typo by instruction, "It" in the revised
+    text) and kept the Windows file path and the curly quotes.
+- **Sideways:**
+  - The first run of the new tests had 22 failures and 17 errors ("I/O
+    operation on closed file"): Pillow closed the uploaded file it was
+    handed. Fixed by giving Pillow an in-memory copy (safe because the 5 MB
+    size check runs first); all 55 then passed.
+  - The full suite takes about 2–6 minutes, longer than the shell's
+    2-minute limit, so the first run moved to the background. A later
+    attempt to wait with `sleep` was blocked by the harness and replaced
+    with a proper wait loop.
+  - A throwaway script for checking the real images had a syntax error on
+    its first run; it was fixed and re-run. It lived in the scratchpad, not
+    the repo.
+  - While drafting the EchoPaw section (prompt 5) the agent mistyped
+    "futuristic" as "futriform" in the revision prompt. It caught this before
+    inserting, fixed it, and checked both prompts against the user's text by
+    script.
+  - Two accidental edits by the user while reviewing for the reflection
+    (prompts 7–8): an indentation change to `products/models.py`, already
+    reverted by the user, and an emptied
+    `templates/products/manage_product_form.html`, restored from HEAD. In
+    prompt 7 a raw byte comparison differed from HEAD; the agent traced it to
+    line endings (CRLF on disk, LF in the commit, normalized by
+    `core.autocrlf`), not a content change.
+  - In prompt 9 the first test-client request failed: the default host
+    `testserver` isn't in `ALLOWED_HOSTS`, and the script also misread the
+    response type. It was re-run as host `127.0.0.1` without changing any
+    settings.
+  - Prompt 10 arrived without the reflection answers it referred to. The
+    agent made no changes and asked for them; they came in prompt 11.
+  - When the reflection section was added, the script's own check that the
+    old sections were intact came back False. `git diff` (46 lines added,
+    none removed) confirmed nothing had been lost; the check itself was
+    faulty.
+
+### AI Image Generation — EchoPaw
+
+Tool used: ChatGPT Image Generation
+
+Purpose: Generate a product image for EchoPaw, my newly invented ThoughtTronix product.
+
+**Image generation prompt:**
+
+Create a photorealistic futuristic product advertisement for EchoPaw, an advanced smart dog collar that translates canine vocalizations and emotional signals into human language. Feature a dog wearing a sleek black technological collar with subtle glowing sensors. The dog should look happy, alert, expressive, and looking at its human owner who is using a cellular futuristic device to retrieve the message the dog is relaying to them. Set the dog and its human in a futuristic home with cinematic lighting and a softly blurred background. Keep the entire collar clearly visible. Use premium commercial photography, realistic details, and a dark science-fiction aesthetic. Portrait 4:5 composition. No text, lettering, logos, or watermarks.
+
+**Image revision prompts (if applicable):**
+
+Create a photorealistic futuristic product advertisement for EchoPaw, an advanced smart dog collar that translates canine vocalizations and emotional signals into human language. Feature a dog wearing a sleek black technological collar with subtle glowing sensors. The dog should look happy, alert, expressive, and looking at its human owner who is using a  device to receive the message the dog is relaying to them. Include the message the human is receiving from the dog. Set the dog and its human in a futuristic home with cinematic lighting and a softly blurred background. Keep the entire collar clearly visible. Use premium commercial photography, realistic details, and a dark science-fiction aesthetic. Portrait 4:5 composition. No text, lettering, logos, or watermarks.
+
+## 2026-12-08 — Product images: `/grill-me` design interview and handoff
+
+One Claude Code session, Dec 7–8, 2026 (transcript
+`1fd5a0cf-260b-4764-b99e-aa393069ce91`). Prompts are quoted word for word,
+with paragraph breaks and list items joined. Prompts 2–19 answer the
+`/grill-me` interview; the question each one answered is noted in brackets.
+No code was written and nothing was committed.
+
+### Prompts
+1. "/grill-me I want to add product images to the ThoughtTronix store so
+   customers can see what they are purchasing instead of only seeing
+   category placeholders. The provided product images are located in the
+   product-images/ directory at the repository root. This is a temporary
+   folder, not the Django media directory, and must not be committed. I want
+   the images to look consistent across the catalog and product detail pages
+   without slowing down the website. Every product must display its uploaded
+   image when available or the existing category placeholder if the image is
+   missing or unavailable. Employees must be able to upload product images
+   through the back office. If an employee uploads a file that the website
+   cannot use, the file must be rejected with a clear, understandable error
+   message rather than being accepted and lost. Interview me about the design
+   decisions needed to implement this feature. Ask one question at a time,
+   explain the options and your recommendation, and wait for my decision
+   before continuing. Do not implement anything yet."
+2. [Q1, how many images per product] "Option A. I want one image per product
+   using an ImageField on the existing Product model. The image should be
+   optional so products without an uploaded image can continue displaying
+   their existing category placeholder. I don't think we need the additional
+   complexity of an image gallery for this feature."
+3. [Follow-up question on Q2, what happens to the file on upload] "I'm
+   leaning toward Option B, but I want to understand how resizing affects
+   image quality. If someone uploads a smaller image or an image with
+   different dimensions, will the resizing process stretch it, distort it, or
+   make it blurry? How would we prevent that while keeping the images
+   consistent across the catalog?"
+4. [Q2 and Q3, crop or fit in the frame] "For Question 2, I choose Option B.
+   I want to preserve the aspect ratio and only shrink images, never enlarge
+   them. For Question 3, I prefer Option B for both the catalog and the
+   product detail page. While I understand your recommendation to crop images
+   on the catalog, I don't want to risk cutting off parts of the product. I
+   think being able to see the entire product is more important than filling
+   the entire frame. Let's use consistent 4:5 image frames with
+   object-contain and a neutral background that matches the existing website
+   design. The category placeholders should also use the same frames to
+   maintain consistency."
+5. [Q4, output format] "Option B, WebP at approximately 85% quality. I want
+   to prioritize website performance while maintaining good image quality. I
+   also like that WebP supports transparency, so employees can upload
+   transparent product images without adding an unwanted background. All
+   accepted image formats should be converted to WebP during optimization."
+6. [Q5, accepted upload formats] "Option A. Employees should only be able to
+   upload JPEG, PNG, and WebP images. These are common image formats and
+   should be sufficient for our product catalog. I want the system to
+   validate the actual file contents, not just the file extension. Corrupted
+   files, unsupported formats, and animated images should be rejected with
+   clear, plain-language error messages. I also agree that the accepted
+   formats should be listed in the upload field's help text and used to
+   filter the file picker so employees know what they can upload before
+   submitting."
+7. [Q6, maximum file size] "Option A, 5 MB. This accommodates all of the
+   provided product images while keeping the upload limit reasonable for
+   server performance. Please define the limit as a single named constant so
+   it can easily be adjusted in the future. Include the maximum file size in
+   the upload field's help text and provide a clear error message when an
+   employee exceeds the limit. I also want excessively large pixel
+   dimensions and decompression bomb images to be safely rejected with a
+   plain-language error message."
+8. [Q7, minimum dimensions] "Option A, a minimum of 600 pixels in both width
+   and height. I want the product images to look professional without
+   unnecessarily restricting what employees can upload. Define the minimum
+   dimensions as a named constant alongside the maximum file size. Include
+   the minimum dimensions in the upload field's help text and provide a clear
+   error message that tells employees the dimensions of their uploaded image
+   and the minimum required dimensions. This minimum should apply to the
+   original uploaded image before optimization."
+9. [Q8, maximum dimensions] "Option A, a maximum of 8,000 pixels in both
+   width and height. Define this as a named constant alongside the other
+   validation limits and check the dimensions before decoding the image
+   pixels. Keep Pillow's decompression bomb protection as an additional
+   safeguard. I would prefer to include the maximum dimensions in the help
+   text. I want employees to know all upload requirements before submitting
+   a file rather than discovering restrictions through error messages. The
+   help text could be formatted as: Accepted formats: JPEG, PNG, or WebP
+   (still images only). Maximum file size: 5 MB. Dimensions: 600–8,000
+   pixels per side. Provide a clear error message that includes the uploaded
+   image's actual dimensions and the maximum allowed dimensions."
+10. [Q9, how the provided images get in] "Option B, a separate
+    import_product_images management command. I want to keep the existing
+    seed command unchanged and avoid making it dependent on a temporary
+    folder. The import command should use an explicit file-to-product
+    mapping and share the same validation and optimization logic as the
+    back-office upload form. It should be safe to rerun without creating
+    duplicate files or leaving unnecessary old images in media storage.
+    Missing or invalid images should be reported clearly without preventing
+    other valid images from being imported. The product-images folder must
+    remain temporary and must not be committed to GitHub. The command should
+    also have automated tests that do not depend on the provided image
+    files. I will still manually upload my newly invented product through the
+    back office as required by the assignment."
+11. [Q10, file naming and cleanup] "Option B, a product slug plus a short
+    content hash. I want customers to see updated product images without
+    having to wait for their browser cache to expire. I also want to avoid
+    accumulating duplicate or unused image files. Old images should be
+    removed when an image is successfully replaced, cleared, or when the
+    product is deleted. Cleanup should only occur after the database change
+    successfully commits, and files still referenced by another product
+    should never be deleted. If an upload or save fails, the existing product
+    image should remain intact. Re-importing an identical image should not
+    create another file. Please include automated tests for image
+    replacement, removal, product deletion, failed saves, and repeated
+    imports."
+12. [Q11, which SyncRest image] "Option A, SyncRest GPT No Text.png. I prefer
+    the cleaner product image without the additional marketing text. The
+    product description and tagline are already displayed on the website, so
+    including them within the image would be redundant and could make the
+    catalog look cluttered. Where multiple image options exist, I prefer the
+    version without text. However, products that only have images containing
+    text, such as Seraphine and Veil, should still use their provided
+    images."
+13. [Q12, which product gets the SoulSear image] "Option A, SoulSear Mark II.
+    Since Mark II is the current flagship and is available for purchase, I
+    would rather prioritize displaying an image for that product. I don't
+    want to use the same image for two different products because that could
+    misrepresent what customers are purchasing. SoulSear Mark I and the other
+    SoulSear products without dedicated images should continue using their
+    existing category placeholders."
+14. [Q13, back-office upload and failed submissions] "Option A. I want the
+    image upload to be part of the existing product form so employees can
+    create or edit a product and its image in one step. When editing a
+    product, display a preview of the current image using the same 4:5 frame
+    and include an option to remove the image. If the form fails validation
+    for any reason after an employee selects a file, clearly notify them that
+    the new image was not saved and must be selected again. The existing
+    image should remain unchanged until the form is successfully submitted.
+    Removing an image should return the product to its existing category
+    placeholder. Please include automated tests for creating a product with
+    an image, replacing an image, removing an image, and submitting a form
+    with validation errors after selecting an image."
+15. [Q14, detecting missing or unavailable images] "Option B, a single
+    display_image_url model property. I want the fallback logic centralized
+    so the catalog and product detail pages behave consistently without
+    duplicating code. If a product has no assigned image or the assigned
+    image file no longer exists in storage, display the existing category
+    placeholder instead. Both should use the same 4:5 image frame we
+    previously agreed on. Please apply this fallback to the back-office image
+    preview as well. Include automated tests for: A product with a valid
+    uploaded image. A product without an assigned image. A product with an
+    assigned image that no longer exists in storage. Keep the existing
+    no-JavaScript convention and use Django's storage API for the existence
+    check."
+16. [Q15, alt text] "Option A. Use the product name as the alt text for
+    actual product images and empty alt text for category placeholders. I
+    want the website to be accessible without adding another field for
+    employees to maintain. Since the placeholders are generic illustrations
+    and the product name is already displayed nearby, they do not need to be
+    announced separately. I agree with adding a has_display_image property,
+    but please reuse the existing availability check so we aren't checking
+    storage multiple times unnecessarily. Include tests to verify the correct
+    alt text for actual images, products without images, and products with
+    missing image files."
+17. [Q16, media storage and serving] "Option A. Store uploaded images in a
+    media folder at the repository root and use Django's standard
+    development media-serving configuration. I want to follow the standard
+    Django practices covered in Lesson 8 without introducing unnecessary
+    production infrastructure or cloud storage. Use the following
+    configuration: MEDIA_ROOT defaults to BASE_DIR / "media" with an
+    optional environment override. MEDIA_URL is "media/". Media files are
+    served through config/urls.py when DEBUG=True. Both media/ and
+    product-images/ are excluded from normal Git tracking. Document the
+    MEDIA_ROOT override in .env.example. Document the production
+    media-serving requirements in the README. Automated tests use temporary
+    media storage and never modify actual product images. For the final
+    homework grading snapshot, I will intentionally force-add the media
+    folder and database together as instructed by my professor. The
+    temporary product-images folder must never be committed. Please do not
+    implement or commit anything yet."
+18. [Q17, where the validation and optimization code lives] "Option A.
+    Create a products/images.py helper module that contains the shared image
+    validation and optimization logic. I want the same image requirements
+    enforced consistently across the back-office product form, the import
+    command, and the Django admin without duplicating code. Keep the
+    validation constants, validation function, and optimization function
+    together in this module. Follow the existing project architecture and
+    preserve the two-deep-module convention in CLAUDE.md. Make sure newly
+    uploaded images are validated before optimization and storage, including
+    when saving directly through the model. Existing images should not be
+    unnecessarily reprocessed when other product information is edited.
+    Include automated tests to verify consistent behavior across all upload
+    methods. Please keep the implementation within the scope of the homework
+    and avoid unrelated architectural changes."
+19. [Q18, image loading] "Option A. Lazy-load catalog images, load detail
+    images eagerly, and use explicit dimensions to prevent layout shifts.
+    This concludes the design interview. We have established all necessary
+    design decisions and addressed both of the assignment's fixed
+    requirements. Use existing project conventions for any remaining minor
+    implementation details. Do not introduce additional features or expand
+    the scope. Do not implement anything yet. Confirm that the design
+    interview is complete."
+20. "/handoff the next session implements the design we just agreed"
+21. "Read the standard session logging prompt in the header of PROMPTS.md and
+    follow it to record our completed product images design interview. Do
+    not implement anything, create a separate plan, or commit any files.
+    Confirm when the session log is complete."
+
+### Summary
+- **Outcome:**
+  - Design (`/grill-me`, prompts 1–19): 18 one-at-a-time questions, each
+    with options and a recommendation. Before asking, the agent checked the
+    code and the provided files: 13 RGB PNGs (1.7–2.5 MB, mostly
+    1122×1402), no media settings, Pillow not installed, placeholders on
+    `Category.placeholder_image`, and file names that don't match product
+    slugs. It also viewed the SyncRest and SoulSear images and read their
+    seed descriptions before recommending a mapping.
+  - The design: one optional `ImageField` on `Product`; shrink-only resize
+    to fit 800×1000, converted to WebP at about 85%; a 4:5 `object-contain`
+    frame everywhere, placeholders included; JPEG/PNG/WebP still images
+    only, checked by content; 5 MB, 600–8,000 px per side, bomb protection,
+    all named constants and listed in the help text; `<slug>-<hash>.webp`
+    names with old files deleted on commit; an `import_product_images`
+    command with an explicit 12-file mapping (SyncRest uses the No Text
+    image, SoulSear goes to Mark II only); the image field in the existing
+    `ProductForm` with a preview, remove option and "choose it again"
+    notice; `display_image_url` / `has_display_image` fallback with one
+    cached storage check; product-name alt text, empty for placeholders;
+    `media/` served only when `DEBUG`, with `media/` and `product-images/`
+    gitignored; a `products/images.py` helper with the validator on the
+    model field and `save()` validating new files; lazy loading in the
+    catalog and explicit image sizes.
+  - Handoff (prompt 20): every decision, the mapping table and the requested
+    tests were written to `HANDOFF.md` (untracked) for the implementing
+    session. No plan file, no code, no commits.
+- **Deviations:**
+  - Q3: the agent recommended cropping on catalog cards (`object-cover`) and
+    fitting on the detail page. The user chose fit (`object-contain`) on
+    both so no part of a product is ever cut off.
+  - Q8: the agent suggested leaving the maximum dimensions out of the help
+    text. The user put them in and supplied the three-line wording.
+  - Follow-up question (prompt 3): before choosing Q2, the user asked whether
+    resizing stretches, distorts or blurs images. The agent explained
+    aspect-ratio-preserving, shrink-only resizing and that the frame, not
+    the file, provides consistency.
+  - Every other recommendation was accepted. The user added requirements
+    beyond the options throughout: never delete a file another product
+    references (Q10), a general "prefer the text-free image" rule (Q11),
+    the fallback on the back-office preview too (Q14), one shared storage
+    check for both properties (Q15), validation on direct model saves and
+    no reprocessing of unchanged images (Q17), and a test list at nearly
+    every step.
+- **Sideways:**
+  - An early check for Pillow ended in an error (`ModuleNotFoundError`),
+    which was the finding itself: Pillow isn't installed yet.
+  - Q16's explanation of Option A contained a garbled sentence about the
+    Q14 fallback when `DEBUG=False` (it trailed off and contradicted itself:
+    the fallback would *not* help, because the files exist on disk). The
+    user wasn't misled about the decision, but the explanation was
+    inaccurate as written.
+  - Q17 surfaced a point not raised earlier: Django doesn't run field
+    validators on a plain `save()`. The user's answer made `save()` validate
+    newly assigned files explicitly.
+  - The session spanned two days and the context was reloaded once (Dec 8);
+    the interview continued without loss.
+
 ## 2026-11-08 — Homework 4: discount coupons (design, build, review, crash fix)
 
 One Claude Code session, Nov 7, 2026 at 10:46 PM to Nov 8 at 8:55 PM
