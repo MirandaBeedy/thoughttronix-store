@@ -28,6 +28,95 @@ Each entry has this shape:
     - **Deviations:** recommendations overridden, follow-up questions asked
     - **Sideways:** failures, wrong turns, and how they were caught
 
+## 2026-12-09 — Account Security Center: Phase 2, Security Center hub and email change
+
+One Claude Code session on Dec 9, 2026. Prompts are quoted word for word,
+with paragraph breaks joined. The session built Phase 2 of
+`plans/account-security.md`, walked through manual browser verification,
+and cleaned the browser-test changes out of the tracked `db.sqlite3`.
+Nothing was committed, and Phase 3 was not started.
+
+### Prompts
+1. "@prd/account-security.md @plans/account-security.md Do Phase 2."
+2. "How can I manually verify this phase in the browser?"
+3. "I completed manual browser verification for Phase 2. All checks
+   passed, including signed-out access restrictions, Security Center
+   navigation, incorrect password rejection, required email validation,
+   duplicate email rejection, saving an existing email with different
+   capitalization, successful email changes, preservation of other
+   signed-in sessions, the missing-email warning, adding an email, and
+   administrator access. Phase 2 is approved. The original customer and
+   employee email addresses have been restored. Safely clean up temporary
+   browser sessions and test-related database changes while preserving all
+   existing data. Do not run seed. Append a session log to PROMPTS.md at
+   the repo root, under today's date, newest entry at the top. Record every
+   prompt I gave you this session, in order, including any corrections. End
+   the entry with a short summary: the outcome, any places where I deviated
+   from a recommended answer or asked follow-up questions, and anything
+   that went sideways. Do not commit anything or begin Phase 3 yet."
+
+### Summary
+- **Outcome:**
+  - Form (`accounts/forms.py`): new `EmailChangeForm`, a `ModelForm` on
+    `User` with a required `email` and a `current_password`. It applies
+    signup's normalize-and-reject-duplicates rule, excluding the user's
+    own account, so re-saving the current email in any capitalization is
+    allowed. It checks the password with `check_password` and shows
+    "Your current password was entered incorrectly." on a mismatch.
+  - Views (`accounts/views.py`): `SecurityHubView` (login-required
+    `TemplateView`) and `EmailChangeView` (login-required `UpdateView` with
+    `SuccessMessageMixin`, redirecting to the hub with "Your email address
+    has been updated."). `get_object()` always loads the signed-in user
+    fresh from the database, never from the URL. The fresh copy means a
+    rejected form can't leave unsaved edits on `request.user`. The session
+    is not touched.
+  - URLs (`accounts/urls.py`): `accounts:security` (`security/`) and
+    `accounts:security_email` (`security/email/`). Neither takes an
+    identifier.
+  - Templates: new `accounts/security.html` (username, email or "None on
+    file", a warning alert when no email is on file, and a Change
+    email / Add email button) and `accounts/security_email.html` (card
+    form, same error rendering as signup). `base.html` gains a Security
+    button after Addresses for signed-in users. Phase 3's Change password
+    button was not added, so the hub shows no placeholder controls.
+  - Tests: new `accounts/test_security.py` covers sign-in redirects for
+    anonymous users, access for customer, staff, and superuser, the
+    URLs taking no identifier, the navbar for signed-in users and
+    visitors, the hub's email display and no-email warning, a prefilled
+    form, successful change with trim and lowercase, redirect and message,
+    adding a first email, wrong and missing current password, a required
+    email, another account's email rejected in any capitalization, own
+    email accepted in any capitalization, changes acting only on the
+    signed-in user, and a second session staying signed in. Full suite:
+    444 passed. `ruff check` and `ruff format --check` clean.
+  - Manual verification (user): all checks passed, as listed in prompt 3.
+    Phase 2 approved. The user restored the original customer and
+    employee emails themselves.
+  - Database cleanup: the agent backed up the live DB to the session
+    scratchpad and diffed every table against `HEAD:db.sqlite3`. The only
+    differences came from the browser checks. Inside one transaction it
+    deleted the two browser sessions (the snapshot has none) and the one
+    admin log entry for clearing the employee's email (also resetting
+    that table's autoincrement counter to the snapshot's value). It also
+    restored the snapshot's `last_login` values on `admin`, `employee`, and
+    `customer`. A row-by-row diff afterward showed every table identical to
+    the committed snapshot. Integrity check: ok. `manage.py check`: no
+    issues. Products, orders, addresses, coupons, and all 12 accounts are
+    intact. Seed was not run.
+  - Log: this entry added to `PROMPTS.md`.
+- **Deviations:** none. The user asked one follow-up question (prompt 2)
+  and followed the verification walkthrough. Unlike Phase 1, the cleanup
+  also restored the browser-test `last_login` timestamps, because the
+  prompt asked for all test-related database changes to be cleaned up.
+- **Sideways:** no failures in the build or tests. The cleanup diff turned
+  up one change the user hadn't mentioned. The verification walkthrough
+  had the user clear the employee's email through the Django admin, and
+  re-saving that form also stripped the microseconds from the employee's
+  `date_joined` (`23:26:15.548671` became `23:26:15`). The agent restored
+  the original value. `db.sqlite3` still shows as modified in `git status`
+  because SQLite rewrote pages, even though every row matches the
+  snapshot.
+
 ## 2026-12-09 — Account Security Center: Phase 1, email at signup
 
 One Claude Code session on Dec 9, 2026. Prompts are quoted word for word,

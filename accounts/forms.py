@@ -35,6 +35,54 @@ class SignupForm(UserCreationForm):
         return email
 
 
+class EmailChangeForm(forms.ModelForm):
+    """Set or replace the signed-in user's email, confirmed by their
+    current password.
+
+    The email follows signup's rules — required, trimmed, lowercased, and
+    unique in any capitalization — except that the user's own account is
+    excluded, so re-saving the current email is allowed. The password
+    prompt stops someone at an unattended, signed-in browser from
+    redirecting password recovery to themselves.
+    """
+
+    current_password = forms.CharField(
+        label="Current password",
+        strip=False,
+        widget=forms.PasswordInput(attrs={"autocomplete": "current-password"}),
+    )
+
+    class Meta:
+        model = User
+        fields = ("email",)
+        labels = {"email": "Email address"}
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["email"].required = True
+        self.fields["email"].widget.attrs["autocomplete"] = "email"
+        for field in self.fields.values():
+            field.widget.attrs["class"] = "input w-full"
+
+    def clean_email(self) -> str:
+        email = normalize_email(self.cleaned_data["email"])
+        others = User.objects.exclude(pk=self.instance.pk)
+        if others.filter(email__iexact=email).exists():
+            raise forms.ValidationError(
+                "An account with this email already exists.", code="duplicate_email"
+            )
+        return email
+
+    def clean_current_password(self) -> str:
+        password = self.cleaned_data["current_password"]
+        if not self.instance.check_password(password):
+            raise forms.ValidationError(
+                "Your current password was entered incorrectly.",
+                code="password_incorrect",
+            )
+        return password
+
+
 class SignInForm(AuthenticationForm):
     """The stock authentication form, dressed in DaisyUI."""
 

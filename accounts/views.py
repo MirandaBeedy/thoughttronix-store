@@ -6,10 +6,16 @@ from django.http import Http404
 from django.shortcuts import get_object_or_404, redirect
 from django.urls import reverse_lazy
 from django.views import View
-from django.views.generic import CreateView, DeleteView, ListView, UpdateView
+from django.views.generic import (
+    CreateView,
+    DeleteView,
+    ListView,
+    TemplateView,
+    UpdateView,
+)
 
-from .forms import AddressForm, SignInForm, SignupForm
-from .models import ADDRESS_KINDS
+from .forms import AddressForm, EmailChangeForm, SignInForm, SignupForm
+from .models import ADDRESS_KINDS, User
 
 
 class SignupView(SuccessMessageMixin, CreateView):
@@ -23,6 +29,35 @@ class SignupView(SuccessMessageMixin, CreateView):
     template_name = "accounts/signup.html"
     success_url = reverse_lazy("accounts:login")
     success_message = "Account created — you can now sign in."
+
+
+# --- Security Center ----------------------------------------------------------
+
+
+class SecurityHubView(LoginRequiredMixin, TemplateView):
+    """The signed-in user's own account: username, email (or a warning
+    that none is on file), and the changes they can make."""
+
+    template_name = "accounts/security.html"
+
+
+class EmailChangeView(LoginRequiredMixin, SuccessMessageMixin, UpdateView):
+    """Set or replace the signed-in user's email.
+
+    The object always comes from the request, never the URL, so no other
+    account can be targeted. The session is left alone: an email change
+    signs nobody out.
+    """
+
+    form_class = EmailChangeForm
+    template_name = "accounts/security_email.html"
+    success_url = reverse_lazy("accounts:security")
+    success_message = "Your email address has been updated."
+
+    def get_object(self, queryset=None):
+        # A fresh copy, so a rejected form never leaves unsaved edits on
+        # request.user for the rest of the request.
+        return User.objects.get(pk=self.request.user.pk)
 
 
 class SignInView(LoginView):
