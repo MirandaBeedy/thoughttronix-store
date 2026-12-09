@@ -28,6 +28,193 @@ Each entry has this shape:
     - **Deviations:** recommendations overridden, follow-up questions asked
     - **Sideways:** failures, wrong turns, and how they were caught
 
+## 2026-12-09 — Account Security Center: Phase 4, forgot-password reset flow, final review
+
+One Claude Code session on Dec 9, 2026. Prompts are quoted word for word,
+with paragraph breaks and list items joined. The session built Phase 4 of
+`plans/account-security.md`, wrote a manual browser walkthrough, looked
+into a repeated-greeting report and added regression tests for it,
+reviewed the whole feature against the PRD and plan, checked off the
+plan's acceptance criteria, and cleaned the browser-test changes out of
+the tracked `db.sqlite3`. Nothing was committed, and the reflection was
+not written.
+
+### Prompts
+1. "@prd/account-security.md @plans/account-security.md Do Phase 4."
+2. "How can I manually verify this phase in the browser?"
+3. "Phase 4 is not complete. I found this problem: the password reset
+   email generated during manual browser verification repeats the
+   greeting "Hello tester1," eight times. The email should greet the user
+   only once. Fix the problem and verify Phase 4 again. Add a regression
+   test confirming the greeting appears exactly once. Preserve the
+   existing database and test account. Do not commit anything yet."
+4. "Phase 4 manual browser verification is complete and approved. The
+   repeated email greeting issue did not recur after restarting the
+   development server, and the regression tests passed. I completed the
+   final end-to-end browser review using a newly registered customer,
+   tester1, including email collection and persistence, password change,
+   forgotten password reset through the console email, password
+   validation, session invalidation, successful sign-in with the new
+   password, rejection of a reused reset link, and navigation back to the
+   reset request form from the invalid-link page. A modified, previously
+   used token was also rejected. Independent tampering and expiration are
+   covered by automated tests. Review @prd/account-security.md and
+   @plans/account-security.md against the completed implementation.
+   Verify all 34 user stories, accepted additional features, and phase
+   acceptance criteria. Provide a concise checklist identifying any
+   missing or incomplete requirements. Identify the exact files and
+   relevant code that use Django's built-in authentication and password
+   management components so I can compare them against the course
+   lessons. Do not make changes, clean up the database, commit, or write
+   my reflection yet."
+5. "The final comprehensive implementation review is approved. All 34
+   user stories and 53 acceptance criteria are satisfied. Mark the
+   completed acceptance criteria in plans/account-security.md as checked
+   without changing the plan's original requirements. Safely clean up the
+   browser-test database changes, including the tester1 account and test
+   sessions. Compare the database against the committed snapshot and
+   verify that all original accounts, products, orders, and other data
+   are preserved. Do not run seed. Run the required final checks: - uv run
+   ruff format - uv run ruff check . - uv run pytest Append a session log
+   to PROMPTS.md at the repo root, under today's date, newest entry at the
+   top. Record every prompt I gave you this session, in order, including
+   any corrections. End the entry with a short summary: the outcome, any
+   places where I deviated from a recommended answer or asked follow-up
+   questions, and anything that went sideways. Include the repeated email
+   greeting observation, the regression tests, the successful browser
+   retest, the final end-to-end browser review, and the comprehensive
+   implementation review. Do not commit anything or write my reflection."
+
+### Summary
+- **Outcome:**
+  - Settings: `PASSWORD_RESET_TIMEOUT` is read through environs as an
+    integer with a default of 3600 seconds (`config/settings.py`), and
+    documented in `.env.example`. The console backend is still the only
+    email backend.
+  - Forms (`accounts/forms.py`): `StyledPasswordResetForm` and
+    `StyledSetPasswordForm`, thin subclasses of Django's
+    `PasswordResetForm` and `SetPasswordForm` that only add DaisyUI
+    classes.
+  - Views (`accounts/views.py`): subclasses of Django's
+    `PasswordResetView`, `PasswordResetDoneView`, and
+    `PasswordResetConfirmView`. Every success URL is an `accounts:` route.
+    The reset view passes `valid_for` into the email context at send
+    time, using a new `describe_duration()` helper (3600 becomes "1 hour").
+    The sender is "The ThoughtTronix Store
+    <no-reply@thoughttronix.example>", set on the view. The confirm view
+    keeps Django's default of no sign-in after reset and redirects to
+    sign-in with "Your password has been reset. Sign in with your new
+    password."
+  - URLs (`accounts/urls.py`): `accounts:password_reset`
+    (`password-reset/`), `accounts:password_reset_done`
+    (`password-reset/sent/`), and `accounts:password_reset_confirm`
+    (`reset/<uidb64>/<token>/`).
+  - Templates: a "Forgot password?" link on `accounts/login.html`; new
+    `password_reset.html`, `password_reset_done.html` (the neutral wording
+    plus the address and spam-folder reminder), and
+    `password_reset_confirm.html` (password requirements from the help
+    text, and an invalid-link state with a "Send me a new link" button).
+    The branded plain-text email lives in `accounts/email/`: the subject
+    "Reset your ThoughtTronix password", the username greeting, the link
+    from the namespaced confirm route, the validity period, and the
+    ignore notice.
+  - Tests: new `accounts/test_password_reset.py` (33 tests) covers the
+    sign-in link, identical responses for matching and unknown emails,
+    the neutral page, exactly one email for a match in any
+    capitalization, no email for blank-email, inactive, and
+    unusable-password accounts, the email's content, expiry wording that
+    follows the setting, a username that isn't HTML-escaped, the console
+    line-length guard, `describe_duration`, the requirements text,
+    validator enforcement, a successful reset with no sign-in, signing in
+    with the new password, earlier sessions signed out, used, tampered,
+    unknown-user, and expired links (the token clock is moved forward),
+    and the namespaced routes.
+  - Repeated greeting (prompt 3): the agent could not reproduce it.
+    Against the live database, a reset request for `tester1@tester.com`
+    sent exactly one email with one "Hello". The template has one
+    greeting and no loop, and only one account matches that email. The
+    agent's best explanation was that the terminal was showing eight
+    separate emails, one per request. It changed no feature code. It
+    added two regression tests: `test_email_greets_the_user_exactly_once`
+    (one email, "Hello tester1," once) and
+    `test_each_request_sends_its_own_single_greeting_email` (three
+    requests, three emails, one greeting each). The suite passed with 495
+    tests.
+  - Browser retest (user): after the dev server was restarted, the
+    repeated greeting did not recur and the regression tests passed.
+    Phase 4 approved.
+  - Final end-to-end browser review (user), using a newly registered
+    customer, `tester1`: email collection and persistence, password
+    change, forgotten-password reset through the console email, password
+    validation, session invalidation, signing in with the new password,
+    rejection of a reused reset link, navigation from the invalid-link
+    page back to the reset form, and rejection of a modified,
+    previously used token. Separate tampering and expiry are covered by
+    the automated tests.
+  - Comprehensive implementation review (prompt 4, read-only): all 34
+    user stories and every Phase 1–4 acceptance criterion were mapped to
+    code and tests, with no requirements missing. A search found no use
+    of Django's un-namespaced auth routes. The review listed the
+    additions beyond the PRD: the "Add email" hub label, the sender's
+    display name, `describe_duration`, the ASCII and 78-character email
+    lines, autoescape off in the email, the "Try another email" link, and
+    the greeting regression tests. Open items were housekeeping only:
+    unchecked plan boxes, the deferred cleanup, log, and commit, the
+    admin's stock "Add user" form not asking for an email (not
+    required), and no direct test of the timeout's default. The review
+    also listed every file and line that uses Django's built-in auth and
+    password components. Approved by the user in prompt 5.
+  - Plan: all 53 acceptance-criteria boxes in
+    `plans/account-security.md` changed from `[ ]` to `[x]`. The diff
+    touched only those 53 lines, and no requirement text changed.
+  - Database cleanup: the agent backed up the live DB to the session
+    scratchpad and diffed every table, row by row, against
+    `HEAD:db.sqlite3`. Only two differences existed: the `tester1` account
+    (user 14) and one browser session. The other 18 tables were
+    identical, so nothing else (orders, carts, addresses, groups,
+    permissions, admin log) referenced `tester1`. `sqlite_sequence` also
+    differed (14 against the snapshot's 13). Inside one transaction, with
+    foreign-key checks on, it deleted the session and `tester1` and reset
+    the sequence to 13. Afterwards all 20 tables and `sqlite_sequence`
+    matched the snapshot. Integrity check: ok. Foreign-key check: no
+    violations. Through Django: 12 users, 35 products, 6 categories, 12
+    tags, 56 orders, 4 coupons, and 2 addresses. `admin`, `employee`, and
+    `customer` all authenticate with their seeded passwords, and the
+    `0003_user_email_unique_ci` migration is still applied. Seed was not
+    run.
+  - Final checks: `uv run ruff format` left 65 files unchanged,
+    `uv run ruff check .` passed, and `uv run pytest` passed 495 tests.
+    `manage.py check` reported no issues.
+  - Log: this entry added to `PROMPTS.md`.
+- **Deviations:** the user asked one follow-up question (prompt 2). The
+  walkthrough used the seeded `customer` account. For both the browser
+  review and the final review, the user registered a new customer,
+  `tester1`, instead, which also exercised signup, email change, and
+  password change end to end. Because `customer` was never changed, no
+  password restore was needed, unlike Phase 3. For the repeated
+  greeting, the user asked for a fix. The agent found no defect to fix,
+  added the requested regression tests without changing the email code,
+  and asked for the raw console block if the problem came back. The user
+  resolved it by restarting the dev server. The user tested expiry and
+  independent tampering through the automated tests rather than in the
+  browser, which skipped the walkthrough's optional `.env` timeout step.
+- **Sideways:**
+  - The cause of the repeated greeting was never confirmed. It did not
+    recur after a server restart, and the code cannot produce it.
+  - While checking the console output, the agent found that Python's
+    mail library encodes the body as quoted-printable, with `=` soft
+    line breaks, whenever a line is longer than 78 characters. Its first
+    fix, replacing an em dash with ASCII, did not help. Wrapping the
+    email text did, and a test now guards it. The reset link itself is
+    about 80 characters on `localhost:8000`, so the console still splits
+    it. The walkthrough told the user to delete the `=` and join the
+    lines.
+  - The first full test run hit the two-minute tool timeout and moved to
+    the background. It passed 492 tests but failed `ruff format --check`
+    on two new files, which were then formatted.
+  - `db.sqlite3` still shows as modified in `git status` because
+    SQLite rewrote pages, even though every row matches the snapshot.
+
 ## 2026-12-09 — Account Security Center: Phase 3, change password
 
 One Claude Code session on Dec 9, 2026. Prompts are quoted word for word,

@@ -2,6 +2,8 @@ from django import forms
 from django.contrib.auth.forms import (
     AuthenticationForm,
     PasswordChangeForm,
+    PasswordResetForm,
+    SetPasswordForm,
     UserCreationForm,
 )
 
@@ -90,6 +92,29 @@ class EmailChangeForm(forms.ModelForm):
 class StyledPasswordChangeForm(PasswordChangeForm):
     """Django's password-change form — current password, new password,
     confirmation, and the configured validators — dressed in DaisyUI."""
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        for field in self.fields.values():
+            field.widget.attrs["class"] = "input w-full"
+
+
+class StyledPasswordResetForm(PasswordResetForm):
+    """Django's reset-request form, dressed in DaisyUI.
+
+    Django decides who receives an email: active accounts with a usable
+    password whose email matches, ignoring capitalization.
+    """
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        for field in self.fields.values():
+            field.widget.attrs["class"] = "input w-full"
+
+
+class StyledSetPasswordForm(SetPasswordForm):
+    """Django's set-new-password form — new password, confirmation, and
+    the configured validators — dressed in DaisyUI."""
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)

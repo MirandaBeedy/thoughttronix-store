@@ -1,3 +1,4 @@
+from django.conf import settings
 from django.contrib import messages
 from django.contrib.auth import views as auth_views
 from django.contrib.auth.mixins import LoginRequiredMixin
@@ -21,6 +22,8 @@ from .forms import (
     SignInForm,
     SignupForm,
     StyledPasswordChangeForm,
+    StyledPasswordResetForm,
+    StyledSetPasswordForm,
 )
 from .models import ADDRESS_KINDS, User
 
@@ -81,6 +84,72 @@ class PasswordChangeView(SuccessMessageMixin, auth_views.PasswordChangeView):
     template_name = "accounts/security_password.html"
     success_url = reverse_lazy("accounts:security")
     success_message = "Your password has been changed."
+
+
+# --- Forgot password ----------------------------------------------------------
+
+
+def describe_duration(seconds: int) -> str:
+    """Spell out a number of seconds for people: 3600 -> "1 hour",
+    5400 -> "1 hour and 30 minutes", 172800 -> "2 days"."""
+    parts = []
+    for unit, size in (("day", 86400), ("hour", 3600), ("minute", 60), ("second", 1)):
+        count, seconds = divmod(seconds, size)
+        if count:
+            parts.append(f"{count} {unit}{'' if count == 1 else 's'}")
+    if not parts:
+        return "0 seconds"
+    if len(parts) == 1:
+        return parts[0]
+    return ", ".join(parts[:-1]) + " and " + parts[-1]
+
+
+class PasswordResetView(auth_views.PasswordResetView):
+    """Ask for an email and, if an eligible account matches, send it a
+    branded reset link.
+
+    Every submission lands on the same neutral confirmation, so the store
+    never reveals who has an account. The link's lifetime is read from
+    ``PASSWORD_RESET_TIMEOUT`` at send time, so the email stays accurate
+    when the setting changes.
+    """
+
+    form_class = StyledPasswordResetForm
+    template_name = "accounts/password_reset.html"
+    subject_template_name = "accounts/email/password_reset_subject.txt"
+    email_template_name = "accounts/email/password_reset_email.txt"
+    from_email = "The ThoughtTronix Store <no-reply@thoughttronix.example>"
+    success_url = reverse_lazy("accounts:password_reset_done")
+
+    def form_valid(self, form):
+        self.extra_email_context = {
+            "valid_for": describe_duration(settings.PASSWORD_RESET_TIMEOUT)
+        }
+        return super().form_valid(form)
+
+
+class PasswordResetDoneView(auth_views.PasswordResetDoneView):
+    """The neutral "if an account exists, we've sent a link" page."""
+
+    template_name = "accounts/password_reset_done.html"
+
+
+class PasswordResetConfirmView(
+    SuccessMessageMixin, auth_views.PasswordResetConfirmView
+):
+    """Choose a new password from a reset link, with Django's own view.
+
+    Django checks the single-use, time-limited token; changing the password
+    signs out every earlier session. The user is not signed in
+    automatically: success goes to the sign-in page with a message instead
+    of Django's un-namespaced "reset complete" page. An invalid, used, or
+    expired link renders the template's invalid-link state.
+    """
+
+    form_class = StyledSetPasswordForm
+    template_name = "accounts/password_reset_confirm.html"
+    success_url = reverse_lazy("accounts:login")
+    success_message = "Your password has been reset. Sign in with your new password."
 
 
 class SignInView(LoginView):

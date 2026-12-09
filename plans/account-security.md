@@ -39,19 +39,19 @@ Browser check: sign up with `New@Example.COM ` and see it stored as `new@example
 
 ### Acceptance criteria
 
-- [ ] Saving a `User` trims surrounding whitespace from the email and lowercases it.
-- [ ] A database constraint rejects two accounts whose emails differ only by capitalization.
-- [ ] Any number of accounts may have a blank email.
-- [ ] The migration adds only the constraint: no data changes, no placeholder emails. It applies cleanly to the seeded database.
-- [ ] The constraint's violation message is human-readable, and the Django admin shows it when a case-only duplicate is saved.
-- [ ] Saving a user through the Django admin stores the email in lowercase.
-- [ ] Signup requires an email. Submitting without one shows a field error.
-- [ ] Signup rejects a duplicate email in any capitalization with the friendly "already exists" message.
-- [ ] A successful signup stores the trimmed, lowercased email and still creates a plain customer, redirecting to sign-in with the existing success message.
-- [ ] The signup page shows the password requirements generated from the configured validators.
-- [ ] Existing accounts without an email can still sign in, and their purchase history is unchanged.
-- [ ] Existing signup tests post an email and pass. Fixtures without emails remain valid.
-- [ ] New tests cover normalization, the constraint (case-only duplicates rejected, multiple blanks allowed), the admin path, and signup's required, duplicate, and lowercase behavior and password-requirements text.
+- [x] Saving a `User` trims surrounding whitespace from the email and lowercases it.
+- [x] A database constraint rejects two accounts whose emails differ only by capitalization.
+- [x] Any number of accounts may have a blank email.
+- [x] The migration adds only the constraint: no data changes, no placeholder emails. It applies cleanly to the seeded database.
+- [x] The constraint's violation message is human-readable, and the Django admin shows it when a case-only duplicate is saved.
+- [x] Saving a user through the Django admin stores the email in lowercase.
+- [x] Signup requires an email. Submitting without one shows a field error.
+- [x] Signup rejects a duplicate email in any capitalization with the friendly "already exists" message.
+- [x] A successful signup stores the trimmed, lowercased email and still creates a plain customer, redirecting to sign-in with the existing success message.
+- [x] The signup page shows the password requirements generated from the configured validators.
+- [x] Existing accounts without an email can still sign in, and their purchase history is unchanged.
+- [x] Existing signup tests post an email and pass. Fixtures without emails remain valid.
+- [x] New tests cover normalization, the constraint (case-only duplicates rejected, multiple blanks allowed), the admin path, and signup's required, duplicate, and lowercase behavior and password-requirements text.
 
 ---
 
@@ -69,20 +69,20 @@ Browser check: sign in as the seeded customer, click Security, and see the usern
 
 ### Acceptance criteria
 
-- [ ] The navbar shows a Security button next to Addresses for signed-in users only.
-- [ ] The hub and change-email pages redirect anonymous users to sign-in.
-- [ ] The hub shows the signed-in user's username and current email.
-- [ ] The hub shows the "no email on file" warning, explaining that an email enables password recovery, when the email is blank.
-- [ ] The hub has a working Change email button. No placeholder or nonfunctional controls are shown.
-- [ ] Changing email requires the correct current password. A wrong password shows a field error and leaves the email unchanged.
-- [ ] The new email is required, trimmed, stored in lowercase, and rejected if another account uses it in any capitalization.
-- [ ] Re-saving the user's own current email (in any capitalization) is accepted.
-- [ ] Success redirects to the hub with a success message.
-- [ ] Changing email leaves the user's other sessions signed in.
-- [ ] No Security Center URL accepts a user pk or other identifier, so the view can only change the signed-in user's own account.
-- [ ] Customers, employees, and superusers can all use the hub and change-email page.
-- [ ] Pages extend the project base template and match the existing card-style auth forms.
-- [ ] Tests cover access, the navbar, the hub's email display and warning, the wrong-password, duplicate, and own-email cases, session preservation, and the success redirect and message.
+- [x] The navbar shows a Security button next to Addresses for signed-in users only.
+- [x] The hub and change-email pages redirect anonymous users to sign-in.
+- [x] The hub shows the signed-in user's username and current email.
+- [x] The hub shows the "no email on file" warning, explaining that an email enables password recovery, when the email is blank.
+- [x] The hub has a working Change email button. No placeholder or nonfunctional controls are shown.
+- [x] Changing email requires the correct current password. A wrong password shows a field error and leaves the email unchanged.
+- [x] The new email is required, trimmed, stored in lowercase, and rejected if another account uses it in any capitalization.
+- [x] Re-saving the user's own current email (in any capitalization) is accepted.
+- [x] Success redirects to the hub with a success message.
+- [x] Changing email leaves the user's other sessions signed in.
+- [x] No Security Center URL accepts a user pk or other identifier, so the view can only change the signed-in user's own account.
+- [x] Customers, employees, and superusers can all use the hub and change-email page.
+- [x] Pages extend the project base template and match the existing card-style auth forms.
+- [x] Tests cover access, the navbar, the hub's email display and warning, the wrong-password, duplicate, and own-email cases, session preservation, and the success redirect and message.
 
 ---
 
@@ -98,16 +98,16 @@ Browser check: sign in in two browsers, change the password in one, and confirm 
 
 ### Acceptance criteria
 
-- [ ] The hub shows a working Change password button alongside Change email.
-- [ ] The change-password page redirects anonymous users to sign-in.
-- [ ] A wrong current password shows a field error and leaves the password unchanged.
-- [ ] The configured password validators are enforced, and their requirements text appears on the page.
-- [ ] Success redirects to the hub (not Django's "password change done" page) with a success message.
-- [ ] The current session stays signed in after the change.
-- [ ] Every other session for that account is signed out.
-- [ ] The view acts only on the signed-in user, and its URL takes no identifier.
-- [ ] Customers, employees, and superusers can all change their own password.
-- [ ] Tests cover access, a wrong current password, validator enforcement, current-session retention, other-session invalidation, the success redirect and message, and the requirements text.
+- [x] The hub shows a working Change password button alongside Change email.
+- [x] The change-password page redirects anonymous users to sign-in.
+- [x] A wrong current password shows a field error and leaves the password unchanged.
+- [x] The configured password validators are enforced, and their requirements text appears on the page.
+- [x] Success redirects to the hub (not Django's "password change done" page) with a success message.
+- [x] The current session stays signed in after the change.
+- [x] Every other session for that account is signed out.
+- [x] The view acts only on the signed-in user, and its URL takes no identifier.
+- [x] Customers, employees, and superusers can all change their own password.
+- [x] Tests cover access, a wrong current password, validator enforcement, current-session retention, other-session invalidation, the success redirect and message, and the requirements text.
 
 ---
 
@@ -129,22 +129,22 @@ Browser check: sign out, click "Forgot password?", and enter the seeded customer
 
 ### Acceptance criteria
 
-- [ ] The sign-in page shows a "Forgot password?" link to the reset request page.
-- [ ] Submitting a matching email and a non-matching email produces the same redirect and the same neutral confirmation page.
-- [ ] The confirmation reads "If an account exists for that email, we've sent a reset link." and reminds the user to check the address entered and their spam folder.
-- [ ] A matching email (in any capitalization) sends exactly one email.
-- [ ] Blank-email, inactive, and unusable-password accounts receive no email.
-- [ ] The email's subject is "Reset your ThoughtTronix password". The body greets the user by username and contains an absolute link to the namespaced confirm route.
-- [ ] The email states the link's validity period derived from `PASSWORD_RESET_TIMEOUT`, and changing the setting changes the wording.
-- [ ] The email says the recipient can safely ignore it if they didn't request a reset and that their password is unchanged.
-- [ ] `PASSWORD_RESET_TIMEOUT` is read from the environment with a default of 3600 seconds and documented in `.env.example`. The app runs with no `.env`.
-- [ ] In development the reset email appears in the console. The console backend is still the only backend.
-- [ ] A valid link shows a set-new-password form with the password requirements, and the validators are enforced.
-- [ ] A successful reset sets the new password, does not sign the user in, and redirects to sign-in with a success message. The user can then sign in with the new password.
-- [ ] After a reset, every earlier session for the account is signed out.
-- [ ] A used, tampered, or expired link shows the invalid-link state with a link back to the reset request page.
-- [ ] No step relies on Django's un-namespaced default routes. Every success URL and the email link use the `accounts:` routes.
-- [ ] Tests cover the sign-in link, identical responses for matching and non-matching emails, email content (subject, greeting, link, timeout-derived expiry wording, ignore notice), the excluded accounts, case-insensitive matching, a successful reset with no auto sign-in, used/tampered/expired links, session invalidation, and the requirements text.
+- [x] The sign-in page shows a "Forgot password?" link to the reset request page.
+- [x] Submitting a matching email and a non-matching email produces the same redirect and the same neutral confirmation page.
+- [x] The confirmation reads "If an account exists for that email, we've sent a reset link." and reminds the user to check the address entered and their spam folder.
+- [x] A matching email (in any capitalization) sends exactly one email.
+- [x] Blank-email, inactive, and unusable-password accounts receive no email.
+- [x] The email's subject is "Reset your ThoughtTronix password". The body greets the user by username and contains an absolute link to the namespaced confirm route.
+- [x] The email states the link's validity period derived from `PASSWORD_RESET_TIMEOUT`, and changing the setting changes the wording.
+- [x] The email says the recipient can safely ignore it if they didn't request a reset and that their password is unchanged.
+- [x] `PASSWORD_RESET_TIMEOUT` is read from the environment with a default of 3600 seconds and documented in `.env.example`. The app runs with no `.env`.
+- [x] In development the reset email appears in the console. The console backend is still the only backend.
+- [x] A valid link shows a set-new-password form with the password requirements, and the validators are enforced.
+- [x] A successful reset sets the new password, does not sign the user in, and redirects to sign-in with a success message. The user can then sign in with the new password.
+- [x] After a reset, every earlier session for the account is signed out.
+- [x] A used, tampered, or expired link shows the invalid-link state with a link back to the reset request page.
+- [x] No step relies on Django's un-namespaced default routes. Every success URL and the email link use the `accounts:` routes.
+- [x] Tests cover the sign-in link, identical responses for matching and non-matching emails, email content (subject, greeting, link, timeout-derived expiry wording, ignore notice), the excluded accounts, case-insensitive matching, a successful reset with no auto sign-in, used/tampered/expired links, session invalidation, and the requirements text.
 
 ---
 
