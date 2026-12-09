@@ -28,6 +28,276 @@ Each entry has this shape:
     - **Deviations:** recommendations overridden, follow-up questions asked
     - **Sideways:** failures, wrong turns, and how they were caught
 
+## 2026-12-08 — Account Security Center: `/prd-to-plan` implementation plan
+
+One Claude Code session on Dec 8, 2026, started after `/clear`. Prompts are
+quoted word for word, with paragraph breaks and list items joined. The
+session turned `prd/account-security.md` into `plans/account-security.md`.
+No code, and no commits.
+
+### Prompts
+1. "/prd-to-plan @prd/account-security.md"
+2. "I think the proposed seven phases are too fine-grained in some places and
+   do not consistently deliver complete working vertical slices. Please
+   revise the breakdown into four phases: 1. Merge phases 1 and 2: email
+   normalization, database uniqueness, and required email at signup,
+   including visible password requirements. 2. Merge phases 3 and 4: the
+   Security Center hub, navbar navigation, and fully functional email
+   management. 3. Keep password change as its own phase. Add the Change
+   password button to the hub during this phase rather than introducing a
+   nonfunctional placeholder in Phase 2. 4. Merge phases 6 and 7: the
+   complete password reset flow, from requesting the reset email through
+   successfully signing in with the new password. Every phase should deliver
+   independently working, browser-verifiable functionality with no broken
+   links or nonfunctional placeholders. Preserve all 34 user stories and the
+   agreed PRD requirements. Include clear acceptance criteria for each phase.
+   I approve this revised four-phase breakdown. Save the final plan to
+   plans/account-security.md using the prd-to-plan skill's required format.
+   Do not begin implementation or commit anything yet."
+3. "Display the complete contents of plans/account-security.md for final
+   review. Do not modify any files, commit anything, or begin
+   implementation."
+4. "Append a session log to PROMPTS.md at the repo root, under today's date,
+   newest entry at the top. Record every prompt I gave you this session, in
+   order, including any corrections. End the entry with a short summary: the
+   outcome, any places where I deviated from a recommended answer or asked
+   follow-up questions, and anything that went sideways."
+
+### Summary
+- **Outcome:**
+  - Before drafting, the agent read the accounts app (model, forms, views,
+    URLs, admin), the settings (environs, `AUTH_PASSWORD_VALIDATORS`, console
+    email backend), the navbar's Addresses button, the `conftest.py`
+    fixtures, and `plans/coupons.md` for this repo's plan conventions.
+  - Proposed seven phases: (1) email normalization and constraint, (2)
+    signup email, (3) Security Center hub, (4) change email, (5) change
+    password, (6) reset request and email, (7) reset confirm.
+  - Final plan: four phases saved to `plans/account-security.md` in the
+    skill's template. (1) Email at Signup, (2) Security Center Hub and Email
+    Management, (3) Change Password, which adds its hub button, and (4) the
+    full reset flow. Every phase has a browser check and acceptance criteria
+    ending in its tests. All 34 user stories are assigned. Stories 28 and 29
+    appear in Phases 2 and 3. The header records the shared decisions: URL
+    names, Django built-ins first, email rules, the `PASSWORD_RESET_TIMEOUT`
+    setting, access rules, and testing. The plan was shown in full for
+    review. Not committed. No code.
+- **Deviations:**
+  - The user overrode the seven-phase breakdown and chose four phases. The
+    agent had named 1+2 and 6+7 as the likely merges and recommended keeping
+    6 and 7 apart. The user made both merges and also merged the hub with
+    change email (3+4).
+  - The user added a rule: no placeholders and no broken links in any
+    phase. So the Change password button moved into Phase 3.
+  - No follow-up questions were needed after the user approved the revised
+    breakdown in prompt 2.
+- **Sideways:**
+  - The seven-phase proposal broke the skill's own rule that every slice is
+    complete and demoable. Phase 3 shipped the hub with placeholder buttons,
+    and Phase 6 sent an email whose link pointed at a route built only in
+    Phase 7. The agent flagged the second problem and offered the 6+7 merge,
+    but still recommended against it. It did not flag the placeholder
+    buttons. The user caught both in prompt 2.
+  - `PROMPTS.md` already had the previous session's entry uncommitted. This
+    entry was added above it without changing it.
+
+## 2026-12-08 — Account Security Center: `/grill-me` design interview and PRD
+
+One Claude Code session on Dec 8, 2026, started after `/clear`. Prompts are
+quoted word for word, with paragraph breaks and list items joined. Prompts
+2–13 answer the `/grill-me` interview; the question each one answered is
+noted in brackets. Prompts 14–16 produce and revise the PRD. No
+implementation plan, no code, and no commits.
+
+### Prompts
+1. "/grill-me I want to create an Account Security Center for ThoughtTronix.
+   Currently, customers can create an account, sign in, and sign out, but
+   they have limited options for managing their account security. I want
+   customers to be able to: - Provide their email address when creating an
+   account. - Change their password while signed in. - Reset their forgotten
+   password through email. I'm open to recommendations for additional
+   security features if they would be beneficial, but I want to keep the
+   scope manageable. Interview me to establish the requirements and design
+   decisions. Explore the existing codebase as needed. Do not create the PRD,
+   implementation plan, or implement anything yet."
+2. [Q1, required and unique email] "A. Email should be required when
+   creating a new account and unique to each account. Email uniqueness should
+   be case-insensitive so that capitalization cannot be used to register
+   duplicate email addresses. Existing accounts and their purchase history
+   should be preserved."
+3. [Q2, where uniqueness is enforced and legacy blank emails] "A. Enforce
+   case-insensitive email uniqueness through both database constraints and
+   form validation, with a friendly validation message for duplicate emails.
+   Allow existing accounts with blank emails to remain unchanged and preserve
+   their purchase history. Store email addresses in lowercase for
+   consistency. Do not generate placeholder email addresses."
+4. [Q3, changing email while signed in] "A. Allow signed-in customers to add
+   or change their email address through the Account Security Center.
+   Require confirmation of their current password before saving the change
+   and apply the same email validation, lowercase formatting, and uniqueness
+   rules used at signup. Keep email verification links and security
+   notification emails out of scope for this release."
+5. [Q4, sessions after a password change] "A. Keep the customer signed in on
+   their current browser after a successful password change and invalidate
+   their other existing sessions. Require the current password and use
+   Django's existing password validation rules. Display a success message
+   after the password is changed. Changing an email address should not
+   invalidate existing sessions. Use Django's built-in authentication and
+   password management functionality wherever possible rather than
+   introducing custom security logic."
+6. [Q5, account enumeration on the reset form] "A. Display the same neutral
+   confirmation message regardless of whether the email address matches an
+   account. Include a helpful reminder to check the email address entered and
+   the spam folder if a reset email is not received. Use Django's built-in
+   password reset behavior, including its handling of inactive accounts and
+   accounts without usable passwords."
+7. [Q6, reset link lifetime] "C. Set the password reset timeout to one hour
+   by default and allow it to be configured through the .env file, following
+   the project's existing settings conventions. Continue using Django's
+   built-in single-use reset tokens. Expired or invalid links should allow
+   customers to request a new reset link."
+8. [Q7, after a successful reset] "A. After successfully resetting their
+   password, customers should be redirected to the sign-in page with a
+   success message instructing them to sign in using their new password. Do
+   not automatically sign them in. All previous authenticated sessions should
+   become invalid through Django's built-in behavior. Use the project's
+   existing messaging conventions rather than creating an unnecessary
+   separate confirmation page."
+9. [Q8, Security Center layout] "A. Create a dedicated Account Security
+   Center hub with separate pages for changing the email address and changing
+   the password. The hub should display the customer's username and current
+   email address. If no email is on file, display a helpful warning
+   explaining that adding an email enables password recovery. Include
+   buttons for changing the email and password. After a successful change,
+   return the customer to the hub with a success message. Add a Security
+   button next to Addresses in the navbar for signed-in customers. Maintain
+   the existing ThoughtTronix styling and design conventions. Leave the
+   password last-changed date out of scope to avoid unnecessary database
+   changes. ." (The prompt ended with a stray "." on its own line.)
+10. [Q9, staff and admin access] "A. Allow all authenticated users, including
+    customers, employees, and administrators, to access the Account Security
+    Center and manage their own email address and password. Password recovery
+    should also be available to all eligible accounts through Django's
+    built-in password reset functionality. Users should only be able to
+    manage their own account through the Security Center. Existing roles,
+    permissions, and back-office access restrictions should remain
+    unchanged. Staff-specific password recovery policies are out of scope for
+    this release."
+11. [Q10, reset email format] "B. Use a branded plain-text password reset
+    email. The subject should be "Reset your ThoughtTronix password." The
+    email should include: - A personalized greeting using the account's
+    username. - A password reset link. - The expiration period based on the
+    configured timeout setting rather than a hard-coded value. - A message
+    explaining that if the customer did not request a password reset, they
+    can safely ignore the email and their password remains unchanged. Keep
+    Django's existing console email backend for development and homework
+    verification. HTML emails and production email delivery are out of scope
+    for this release."
+12. [Q11, extra security features] "A. Display password requirements on the
+    signup, password change, and password reset forms using Django's existing
+    password validators. The displayed requirements should remain consistent
+    with the configured validation rules. Keep password visibility toggles,
+    sign-in attempt throttling, and a separate "sign out all other devices"
+    feature out of scope for this release. Throttling can be documented as a
+    potential future enhancement, not a current requirement. I am satisfied
+    with the agreed feature scope and do not want to introduce additional
+    security features."
+13. [Q12, where lowercasing happens] "A. Normalize email addresses at the
+    model level by trimming whitespace and converting them to lowercase
+    during normal saves. Apply the same normalization during signup and
+    email-change form validation to provide friendly duplicate email errors.
+    Maintain the case-insensitive database uniqueness constraint for
+    non-blank email addresses. Preserve existing accounts and purchase
+    history. I am satisfied with our design decisions and consider the design
+    interview complete. Please confirm our agreed scope without creating the
+    PRD, implementation plan, or modifying any files yet."
+14. "/to-prd"
+15. "Rename prd/account-security-center.md to prd/account-security.md to
+    match the homework's required filename. Display the complete PRD so I can
+    review it against our agreed design decisions. Do not change its
+    contents, create an implementation plan, commit anything, or begin
+    implementation yet."
+16. "I have reviewed the PRD against our design interview and the five review
+    questions from the lesson. The agreed functionality, user stories, and
+    scope are accurately represented. Please make the following minor
+    corrections: - Remove the vague sentence about setting a section-style
+    context entry only if useful. - Remove unnecessary specific file path
+    references from the PRD to follow the to-prd skill instructions, while
+    preserving the underlying implementation decisions. - Check the
+    reset-confirm testing entry in Further Notes for duplicated or malformed
+    text and correct it if present in the actual file. - Clarify that email
+    normalization applies to normal model saves, consistent with the
+    documented bulk-update limitation. Keep the additional out-of-scope
+    exclusions concerning username changes, email-based sign-in, and
+    automatic sign-in after signup. The email subject without a final period
+    is also acceptable. Keep the Account Security Center title and the
+    filename prd/account-security.md. Do not expand the feature scope, create
+    an implementation plan, commit anything, or begin implementation. Confirm
+    the corrections when finished."
+17. "Append a session log to PROMPTS.md at the repo root, under today's date,
+    newest entry at the top. Record every prompt I gave you this session, in
+    order, including any corrections. End the entry with a short summary: the
+    outcome, any places where I deviated from a recommended answer or asked
+    follow-up questions, and anything that went sideways."
+
+### Summary
+- **Outcome:**
+  - Design (`/grill-me`, prompts 1–13): 12 one-at-a-time questions, each
+    with options and a recommendation. Before asking, the agent read the
+    accounts app, settings, navbar, seed users and admin. It found that
+    signup used the stock `UserCreationForm` with no email, that
+    `AbstractUser.email` was optional and not unique, that the console email
+    backend was already configured, and that seeded emails were already
+    lowercase and unique.
+  - The design: email required at signup, unique ignoring case, enforced
+    by the form and by a conditional database constraint that exempts blank
+    emails, and trimmed and lowercased on normal model saves. A Security
+    Center hub with separate change-email (current password required) and
+    change-password pages, open to every signed-in user for their own
+    account only. Django's built-in password change and reset views
+    throughout: a neutral reset confirmation, single-use links that expire
+    after one hour by default (set in `.env`), no automatic sign-in after
+    reset, and a branded plain-text email. Password requirements shown from
+    the configured validators. Throttling recorded as a recommended next
+    release.
+  - PRD (prompts 14–16): written to `prd/account-security-center.md`,
+    renamed to `prd/account-security.md`, shown in full for review, then
+    lightly corrected. Not committed. No plan or code.
+- **Deviations:**
+  - Every recommended option was chosen (A, A, A, A, A, C, A, A, A, B, A, A).
+    No follow-up questions were asked during the interview.
+  - Q3: the agent mentioned a later question on security notification emails
+    and Option C (email verification) as a possible later addition. The user
+    ruled both out of scope instead, so that question was never asked.
+  - The user added requirements beyond the options:
+    - Use Django built-ins wherever possible, with no custom security logic
+      (Q4). This became the PRD's guiding principle.
+    - Expired or invalid links offer a new reset link (Q6).
+    - Users manage only their own account (Q9).
+    - The exact contents of the reset email (Q10).
+    - Displayed password requirements must stay consistent with the
+      validators (Q11).
+  - PRD review (prompt 16): the user kept the out-of-scope items the agent
+    had added on its own, the Account Security Center title, and the subject
+    line without a final period. The user asked for the vague `section`
+    sentence and the file path references to be removed (both flagged by the
+    agent), a check of the reset-confirm test entry, and a clearer "normal
+    model saves" statement.
+- **Sideways:**
+  - The first PRD draft included file paths (`.env.example`, `conftest.py`,
+    `User.save()`) even though the to-prd template says not to. The agent
+    noted this when delivering the draft, and the user had them removed in
+    prompt 16.
+  - The first draft also contained a sentence that committed to nothing (the
+    hub setting a `section`-style context entry "only if useful"). The agent
+    flagged it during review, and it was removed.
+  - The PRD was first saved under a filename that didn't match the
+    homework's requirement, so prompt 15 renamed it.
+  - The first draft stated "emails are always stored in lowercase" in the
+    Solution, which overstated the guarantee given the documented bulk-update
+    gap. Prompt 16 corrected it to normal saves.
+  - The reset-confirm test entry the user asked about in prompt 16 turned
+    out to be clean in the file. No change was needed.
+
 ## 2026-12-08 — Product images: implementation, import, verification, commit, and reflection
 
 One Claude Code session on Dec 8, 2026, started after `/clear` from the
