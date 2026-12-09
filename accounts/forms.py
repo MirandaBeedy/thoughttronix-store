@@ -1,5 +1,9 @@
 from django import forms
-from django.contrib.auth.forms import AuthenticationForm, UserCreationForm
+from django.contrib.auth.forms import (
+    AuthenticationForm,
+    PasswordChangeForm,
+    UserCreationForm,
+)
 
 from orders.forms import US_STATES, zip_validator
 
@@ -81,6 +85,16 @@ class EmailChangeForm(forms.ModelForm):
                 code="password_incorrect",
             )
         return password
+
+
+class StyledPasswordChangeForm(PasswordChangeForm):
+    """Django's password-change form — current password, new password,
+    confirmation, and the configured validators — dressed in DaisyUI."""
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        for field in self.fields.values():
+            field.widget.attrs["class"] = "input w-full"
 
 
 class SignInForm(AuthenticationForm):

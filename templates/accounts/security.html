@@ -35,6 +35,9 @@
           <a href="{% url 'accounts:security_email' %}" class="btn btn-primary btn-sm">
             {% if user.email %}Change email{% else %}Add email{% endif %}
           </a>
+          <a href="{% url 'accounts:security_password' %}" class="btn btn-primary btn-sm">
+            Change password
+          </a>
         </div>
       </div>
     </div>

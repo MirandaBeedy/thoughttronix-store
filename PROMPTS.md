@@ -28,6 +28,92 @@ Each entry has this shape:
     - **Deviations:** recommendations overridden, follow-up questions asked
     - **Sideways:** failures, wrong turns, and how they were caught
 
+## 2026-12-09 — Account Security Center: Phase 3, change password
+
+One Claude Code session on Dec 9, 2026. Prompts are quoted word for word,
+with paragraph breaks joined. The session built Phase 3 of
+`plans/account-security.md`, walked through manual browser verification,
+and cleaned the browser-test changes out of the tracked `db.sqlite3`.
+Nothing was committed, and Phase 4 was not started.
+
+### Prompts
+1. "@prd/account-security.md @plans/account-security.md Do Phase 3."
+2. "How can I manually verify this phase in the browser?"
+3. "I completed manual browser verification for Phase 3. All checks
+   passed, including signed-out access restrictions, password
+   requirements, incorrect current password rejection, password
+   validation errors, mismatched password confirmation, successful
+   password change, preservation of the current session, invalidation of
+   the other session, rejection of the old password, and successful
+   sign-in with the new password. Phase 3 is approved. Safely restore the
+   customer's original password hash from the committed database snapshot
+   and clean up all browser-test database changes. Verify that all
+   original data is preserved. Do not run seed. Append a session log to
+   PROMPTS.md at the repo root, under today's date, newest entry at the
+   top. Record every prompt I gave you this session, in order, including
+   any corrections. End the entry with a short summary: the outcome, any
+   places where I deviated from a recommended answer or asked follow-up
+   questions, and anything that went sideways. Do not commit anything or
+   begin Phase 4 yet."
+
+### Summary
+- **Outcome:**
+  - Form (`accounts/forms.py`): new `StyledPasswordChangeForm`, a thin
+    subclass of Django's `PasswordChangeForm` that only adds the DaisyUI
+    `input w-full` class to each widget.
+  - View (`accounts/views.py`): new `PasswordChangeView`, a subclass of
+    Django's `PasswordChangeView` with `SuccessMessageMixin`. Its
+    `success_url` is `accounts:security` and its message is "Your password
+    has been changed.", so Django's un-namespaced "password change done"
+    page is never used. Django's own code requires sign-in, acts on
+    `request.user`, keeps the current session (`update_session_auth_hash`),
+    and invalidates every other session.
+  - URL (`accounts/urls.py`): `accounts:security_password`
+    (`security/password/`), with no identifier.
+  - Templates: the hub (`accounts/security.html`) gains a Change password
+    button beside Change email. New `accounts/security_password.html`, a
+    card form matching signup that renders each field's help text, so the
+    validator-generated password requirements appear on the page.
+  - Tests: new `accounts/test_password_change.py` (18 tests) covers
+    sign-in redirects for anonymous GET and POST, customer, staff, and
+    superuser each changing their own password, the URL taking no
+    identifier, changes acting only on the signed-in user, the hub link,
+    the requirements text, a wrong current password, the too-short,
+    too-common, and all-numeric validators, a mismatched confirmation, the
+    redirect and message, the current session staying signed in, a second
+    session being signed out, and signing in with the new password but not
+    the old one. Full suite: 462 passed. `ruff check` and
+    `ruff format --check` clean.
+  - Manual verification (user): all checks passed, as listed in prompt 3.
+    Phase 3 approved.
+  - Database cleanup: the agent backed up the live DB to the session
+    scratchpad and diffed every table, row by row, against
+    `HEAD:db.sqlite3`. Only two differences existed: the `customer` row's
+    password hash and `last_login`, and one browser session (the snapshot
+    has none). Inside one transaction it copied the snapshot's password
+    hash and `last_login` back onto `customer` and deleted the session.
+    A second diff showed every table identical to the committed snapshot.
+    Integrity check: ok. `manage.py check`: no issues. `customer` /
+    `customer123` authenticates again. All 12 accounts, 35 products, and
+    56 orders are intact. A final diff after the sign-in check was still
+    identical. Seed was not run.
+  - Log: this entry added to `PROMPTS.md`.
+- **Deviations:** the user asked one follow-up question (prompt 2). For
+  restoring the password, the walkthrough recommended a `manage.py shell`
+  command calling `set_password("customer123")`. The user chose instead to
+  restore the original hash from the committed snapshot. That leaves the
+  row byte-for-byte identical to the snapshot, which `set_password` would
+  not do because it generates a new salt. The diff showed no changes to the
+  `employee` or `admin` accounts, so the walkthrough's optional other-role
+  step left nothing to clean up.
+- **Sideways:** no failures in the build, tests, or cleanup. While writing
+  the walkthrough, the agent noticed that the seeded passwords
+  (`customer123` and similar) fail Django's username-similarity validator.
+  That means a user can't change a password back to them through the new
+  form, so the walkthrough warned about this and gave a restore path.
+  `db.sqlite3` still shows as modified in `git status` because SQLite
+  rewrote pages, even though every row matches the snapshot.
+
 ## 2026-12-09 — Account Security Center: Phase 2, Security Center hub and email change
 
 One Claude Code session on Dec 9, 2026. Prompts are quoted word for word,

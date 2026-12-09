@@ -1,4 +1,5 @@
 from django.contrib import messages
+from django.contrib.auth import views as auth_views
 from django.contrib.auth.mixins import LoginRequiredMixin
 from django.contrib.auth.views import LoginView, LogoutView
 from django.contrib.messages.views import SuccessMessageMixin
@@ -14,7 +15,13 @@ from django.views.generic import (
     UpdateView,
 )
 
-from .forms import AddressForm, EmailChangeForm, SignInForm, SignupForm
+from .forms import (
+    AddressForm,
+    EmailChangeForm,
+    SignInForm,
+    SignupForm,
+    StyledPasswordChangeForm,
+)
 from .models import ADDRESS_KINDS, User
 
 
@@ -58,6 +65,22 @@ class EmailChangeView(LoginRequiredMixin, SuccessMessageMixin, UpdateView):
         # A fresh copy, so a rejected form never leaves unsaved edits on
         # request.user for the rest of the request.
         return User.objects.get(pk=self.request.user.pk)
+
+
+class PasswordChangeView(SuccessMessageMixin, auth_views.PasswordChangeView):
+    """Replace the signed-in user's password with Django's own view.
+
+    Django keeps this browser signed in by updating the session's auth
+    hash, and every other session — still carrying the old password's
+    fingerprint — is signed out. The view requires sign-in and always
+    acts on ``request.user``. Success returns to the hub with a message
+    instead of Django's un-namespaced "password change done" page.
+    """
+
+    form_class = StyledPasswordChangeForm
+    template_name = "accounts/security_password.html"
+    success_url = reverse_lazy("accounts:security")
+    success_message = "Your password has been changed."
 
 
 class SignInView(LoginView):
