@@ -1,3 +1,27 @@
+## Account Security Center
+
+**Question 1**
+I chose to review Phase 4, which focused on implementing the full password reset process for customers who need to reset their passwords. When manually verifying this phase, I created a new customer account, requested a password reset, and retrieved the reset email from the terminal. I asked Claude to investigate the issue and add regression tests to make sure the greeting only appeared once per email. Claude was unable to reproduce the issue, but both regression tests passed.
+
+I restarted the development server and requested another password reset email. This time, the greeting displayed correctly. I continued testing by entering passwords that did not meet requirements, successfully resetting my password, and signing in with the new password. I also verified that the previously used reset link was no longer valid. The cause of the repeated greeting was never confirmed, but the manual retest was successful and passed automated testing. This made me comfortable with approving the phase.
+
+**Question 2**
+The first Django compenent I identified was UserCreationForm in accounts/forms.py. The line class SignupForm(UserCreationForm): shows that our signup form inherits Django's built-in user creation functionality, which handles password confirmation and validation. This follows the pattern taught by extending Django's existing form rather than creating one from scratch. The form was expanded to require an email address, store it in lowercase, and prevent duplicate email addresses. 
+
+The second compenent I identified was LoginRequiredMixin in accounts/views.py. This is used in class SecurityHubView(LoginRequiredMixin, TemplateView): and requires users to be signed in before accessing the Security Center. This follows the authentication concepts discussed in the lesson, where Django uses session information to identify the authenticated user. During testing, I confirmed that attemtping to access the Security Center while signed out redirected me to the sign-in page. 
+
+**Question 3**
+For password management, I reviewed the password change functionality in accounts/views.py. The line class PasswordChangeView(SuccessMessageMixin, auth_views.PasswordChangeView): shows the implementation inherits Django's built-in password change view. Django's PasswordChangeForm was also used in accounts/forms.py through class. 
+
+The implementation follows the lesson's approach of using Django's built-in password management components. One difference was that users are redirected back to the Security Center with a success message rather than displaying a separate password change completion page. This was intentional to keep account management centralized and consistent. During testing, it was also confirmed that the current browser stays signed in after the password is changed while the other browser session was signed out.
+
+**Question 4**
+I chose Phase 2, which focused on implementing the Security Center and email management. This was a useful stopping point because users could access the Security Center, view their account information, and add or change their email address before password management was implemented. 
+
+Breaking implementation into smaller, working phases allows focus on specific functionality during testing. I was able to verify that users were required to sign in, duplicate email addresses were rejected, the current password was required to change an email address, and existing sessions remained active after an email change. 
+
+Following the tracer-bullet approach made it easier to identify potential issues and verify acceptance criteria were met without having to troubleshoot the entire feature at once. It also gave confidence that email management was working correctly before moving to password management in Phase 3.
+
 ## Product Images
 
 **Question 1**
