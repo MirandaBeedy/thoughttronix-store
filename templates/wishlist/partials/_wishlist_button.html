@@ -1,0 +1,23 @@
+{# The product-page wishlist control. Include with is_saved=<bool>; each #}
+{# button posts to its own repeat-safe endpoint and swaps itself in place. #}
+{% if user.is_authenticated %}
+  {% if is_saved %}
+    <button
+      hx-post="{% url 'wishlist:remove' product.pk %}"
+      hx-swap="outerHTML"
+      hx-disabled-elt="this"
+      aria-pressed="true"
+      class="btn btn-secondary btn-sm">
+      Saved — remove
+    </button>
+  {% else %}
+    <button
+      hx-post="{% url 'wishlist:add' product.pk %}"
+      hx-swap="outerHTML"
+      hx-disabled-elt="this"
+      aria-pressed="false"
+      class="btn btn-outline btn-secondary btn-sm">
+      Save to wishlist
+    </button>
+  {% endif %}
+{% endif %}

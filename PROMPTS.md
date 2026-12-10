@@ -28,6 +28,345 @@ Each entry has this shape:
     - **Deviations:** recommendations overridden, follow-up questions asked
     - **Sideways:** failures, wrong turns, and how they were caught
 
+## 2026-12-09 — Customer wishlist: Phase 1, save and unsave from the product page
+
+One Claude Code session on Dec 9, 2026, started after `/clear`. Prompts are
+quoted word for word, with paragraph breaks joined. The session built Phase 1
+of `plans/wishlist.md`, applied the wishlist migration to the development
+database, guided the user's manual browser check, and cleaned up the data
+that check left behind. No `seed`, no database reset, and no commits.
+
+### Prompts
+1. "@prd/wishlist.md @plans/wishlist.md Implement phase 1"
+2. "How can I manually verify this phase in the browser?"
+3. "All six manual browser verification scenarios passed. Phase 1 is
+   approved. Clean up any temporary wishlist, cart, and session data created
+   during verification while preserving all pre-existing development data
+   and the new wishlist migration. Verify that the existing data remains
+   intact. Do not run seed or reset the database."
+4. "Append a session log to PROMPTS.md at the repo root, under today's date,
+   newest entry at the top. Record every prompt I gave you this session, in
+   order, including any corrections. End the entry with a short summary: the
+   outcome, any places where I deviated from a recommended answer or asked
+   follow-up questions, and anything that went sideways."
+
+### Summary
+- **Outcome:**
+  - Before writing code, the agent read the `Cart` / `CartItem` models, the
+    cart views and URLs, the add-to-cart partial, `ProductDetailView` and
+    `products/detail.html`, `conftest.py`, and the existing cart tests for
+    conventions.
+  - New `wishlist` app: `Wishlist` (one-to-one with the user, `for_user`,
+    `add`, `remove`, `contains`, `items_newest_first`, and a
+    `user_has_saved` class method that makes one query and creates nothing)
+    and `WishlistItem` (cascade on wishlist and product, unique per wishlist
+    and product). `added_at` defaults to now instead of using
+    `auto_now_add`, so the Phase 5 seed can spread items out over time. One
+    migration, `wishlist/migrations/0001_initial.py`.
+    `makemigrations --check` confirmed that no other model changed. No
+    Django admin registration, in line with the PRD's privacy rule.
+  - `wishlist:add` and `wishlist:remove` share a small base view. Both
+    require sign-in, accept POST only (GET gets 405), look the product up
+    among all products, act only on `request.user`'s wishlist, and return
+    `templates/wishlist/partials/_wishlist_button.html`. The button swaps
+    itself with `hx-swap="outerHTML"` and uses `hx-disabled-elt="this"` while
+    a request is in flight.
+  - `ProductDetailView` adds `is_saved` to its context, and the detail page
+    shows the wishlist button next to add-to-cart. Signed-out visitors see
+    no wishlist button until Phase 4. The catalog list and its cards are
+    unchanged.
+  - A `wishlist` fixture was added to `conftest.py`. `wishlist/tests.py`
+    holds 41 tests covering the model rules, the button states, repeat
+    safety, unavailable products, 404s, GET refusal, signed-out redirects,
+    isolation between a customer, staff, and a superuser, and the detail
+    page states. The full suite passed (536 tests), and `ruff check` and
+    `ruff format --check` were clean.
+  - CLAUDE.md's project layout now describes the `wishlist` app.
+  - The agent applied only `wishlist.0001_initial` to the development
+    database, after showing `migrate --plan`. Its only check against
+    development data was read-only: the EchoPatch page rendered the "Save to
+    wishlist" button for an existing customer, and no wishlist rows were
+    created.
+  - For prompt 2, the agent read the demo credentials from the seed
+    command (without running it) and listed real product slugs. It then
+    gave six browser scenarios: save and remove, an unavailable product,
+    repeated clicks and an old tab, separate wishlists per account, signed
+    out, and an unchanged catalog. The user reported that all six passed.
+  - Cleanup: the agent backed up `db.sqlite3` to the session scratchpad and
+    recorded row counts for every table. Inside a transaction with checks on
+    the expected counts, it deleted `customer`'s empty wishlist (the
+    development database had no wishlists before verification) and the two
+    sessions created after the migration. A row-by-row comparison of all 22
+    tables against the backup showed only those deletions. The migration
+    stayed applied, `migrate --check` found nothing pending, and
+    `manage.py check` reported no issues.
+- **Deviations:**
+  - The plan lists a PROMPTS.md entry as a Phase 1 acceptance criterion,
+    but this file's rule says entries are added only by the session-log
+    prompt. The agent followed the file's rule and waited for prompt 4
+    instead of writing the entry itself.
+  - Prompt 2 was a follow-up question asking how to verify the phase in a
+    browser.
+  - Prompt 3 asked for cart data to be cleaned up as well. The agent left
+    both carts alone. `customer`'s cart was created by seed and was already
+    empty. `employee`'s cart holds 1 × Dreamweaver, but cart items have no
+    timestamps and `employee` last signed in on Dec 8, so the item most
+    likely existed before verification. The agent offered to remove it if
+    the user added it during scenario 4. That question is still open.
+- **Sideways:**
+  - The first full test run passed, but `ruff format --check` flagged
+    `wishlist/tests.py`. Running `ruff format` fixed it, and the wishlist
+    tests were run again (41 passed).
+  - The first attempt to record row counts piped a script into
+    `manage.py shell`, which opened an interactive console and produced no
+    counts. The agent reran it with `shell -c`, which worked. Nothing had
+    been deleted at that point.
+  - `employee`'s `last_login` didn't change during verification, although
+    scenario 4 involves signing in as `employee`. The agent didn't guess why
+    and left the employee cart untouched.
+  - The migration's header says it was generated on 2026-12-10 because
+    Django stamps it in UTC. The local date was Dec 9.
+
+## 2026-12-09 — Customer wishlist: `/prd-to-plan` implementation plan
+
+One Claude Code session on Dec 9, 2026, started after `/clear`. Prompts are
+quoted word for word, with paragraph breaks joined. The session turned
+`prd/wishlist.md` into `plans/wishlist.md` and clarified the PRD's
+database-safety note. No code, no migrations run, no database changes, and
+no commits.
+
+### Prompts
+1. "/prd-to-plan @prd/wishlist.md"
+2. "The five-phase breakdown is approved. Keep add and remove together in
+   Phase 1 so the product detail button is fully functional. Keep signed-out
+   button handling and expired-session improvements in Phase 4, but ensure
+   authentication and ownership restrictions are enforced from the first
+   phase. Each phase should have clear acceptance criteria and be
+   independently verifiable in the browser where applicable. Save the plan
+   to plans/wishlist.md. Do not begin implementation or execute the seed
+   command."
+3. "Running migrations on the development database and performing manual
+   browser verification are approved. Preserve all existing data, do not run
+   seed, and do not reset the database. Update the PRD's database safety
+   wording to reflect this clarification. The repeatable seed helper
+   criterion is also approved. Show me the complete contents of
+   plans/wishlist.md for review. Do not begin implementation yet."
+4. "The plan is approved with two minor corrections. Remove the duplicated
+   acceptance criteria in Phase 3. Clarify that PROMPTS.md entries are
+   recorded at each session or phase boundary, newest entries at the top,
+   rather than deferred until Phase 5. Preserve all existing history. Do not
+   begin implementation yet."
+5. "Append a session log to PROMPTS.md at the repo root, under today's date,
+   newest entry at the top. Record every prompt I gave you this session, in
+   order, including any corrections. End the entry with a short summary: the
+   outcome, any places where I deviated from a recommended answer or asked
+   follow-up questions, and anything that went sideways."
+
+### Summary
+- **Outcome:**
+  - Before drafting, the agent read the `orders` URLs and the `Cart` /
+    `CartItem` model methods, the root and `products` URL configs, the app
+    and template layout, and `plans/account-security.md` for this repo's
+    plan conventions.
+  - Proposed five phases: (1) save and unsave from the product page, (2) the
+    My Wishlist page, (3) remove from the wishlist page, (4) signed-out
+    visitors and expired sessions, (5) demo world and wrap-up. All 23 user
+    stories are assigned. Story 16 is split across Phases 2 and 3, and story
+    17 appears in Phases 2 and 3.
+  - The header records the shared decisions: the new `wishlist` app,
+    `Wishlist` (one-to-one with the user) and `WishlistItem` (cascade on
+    product, unique per wishlist and product), the four `wishlist:` URLs
+    (add and remove keyed by product, `remove_item` keyed by item), sign-in
+    and own-wishlist lookups from Phase 1, the Phase 4 `HX-Redirect` mixin,
+    testing, database safety, and the AI-usage log rule.
+  - Each of Phases 1–4 has a browser check. Every phase has acceptance
+    criteria ending in its tests and a PROMPTS.md entry. Phase 5 is checked
+    by tests only and never runs `seed`.
+  - `prd/wishlist.md`'s "Database safety during development" note now says
+    that `migrate` on the development database (additive) and manual browser
+    checks are approved, that all existing data is kept, and that there is
+    no reset and no `seed`.
+  - The plan was shown in full for review and then approved with two
+    corrections. Not committed. No code.
+- **Deviations:**
+  - The user accepted both of the agent's choices: add and remove stay
+    together in Phase 1, and signed-out handling stays in Phase 4. The user
+    asked for sign-in and ownership to be enforced from Phase 1. The plan
+    already had this, and the plan's header now states it explicitly.
+  - The agent pointed out that browser checks need `migrate` on the
+    development database, which the PRD's wording didn't allow. The user
+    approved it and asked for the PRD to be updated to match.
+  - The user approved the agent's added criterion that the seed's wishlist
+    helper is repeatable.
+  - The user asked for the full plan to be shown for review (prompt 3).
+  - The user changed how this log is kept for the feature: an entry at every
+    session or phase boundary, newest at the top, instead of all entries
+    left to Phase 5.
+- **Sideways:**
+  - The first draft put the PROMPTS.md work in Phase 5 and said "appending
+    only". That was wrong twice: it left logging to the end, and this file
+    puts new entries at the top. The user caught it in prompt 4.
+  - Phase 3's acceptance criteria had overlapping 404 items (another user's
+    item, and a nonexistent item) and repeated the sign-in rule. The user
+    caught it in prompt 4. The 404 items were merged into one.
+  - The first draft of the plan said the development database is never
+    touched, but its own browser checks needed a migration. The agent
+    flagged this before implementation, and the user resolved it in
+    prompt 3.
+  - Open tension, not yet resolved: the plan makes a PROMPTS.md entry an
+    acceptance criterion of every phase, but this file's rules say entries
+    are added only by the session-log prompt, never unprompted. In practice,
+    each phase boundary needs that prompt from the user.
+  - `PROMPTS.md` already had the PRD session's entry uncommitted. This entry
+    was added above it without changing it.
+
+## 2026-12-09 — Customer wishlist: `/grill-me` design interview and PRD
+
+One Claude Code session on Dec 9, 2026. Prompts are quoted word for word,
+with paragraph breaks joined. Prompts 2–12 answer the `/grill-me` interview;
+the question each one answered is noted in brackets. Prompt 13 produced the
+PRD and prompt 14 displayed it. No implementation plan, no code, no database
+changes, and no commits.
+
+### Prompts
+1. "/grill-me ThoughtTronix wants to add a customer wishlist. Each signed-in
+   customer should have one personal wishlist, with no option to create
+   multiple, named, or shared wishlists. Customers should be able to add and
+   remove products from their wishlist directly from the product detail page
+   without reloading the entire page. The button should update to reflect
+   whether the product is currently saved. Customers should only be able to
+   access and modify their own wishlist data."
+2. [Q1, whether there is a My Wishlist page] "Option 1. Add a dedicated My
+   Wishlist page accessible from the navbar for signed-in customers. Display
+   saved products with links to their product detail pages and a Remove
+   button for each item. Include an empty state consistent with the existing
+   ThoughtTronix design."
+3. [Q2, data model] "Option 1. Use a Wishlist model and a WishlistItem model
+   following the existing Cart and CartItem pattern. Create the wishlist on
+   first use, enforce one wishlist per customer, prevent duplicate products,
+   and store added_at so saved products can be displayed newest first. Keep
+   the wishlist logic in the models, consistent with the existing project
+   conventions."
+4. [Q3, which app] "Option 1. Create a separate wishlist app with its own
+   models, views, namespaced URLs, templates, and tests. Follow the existing
+   project conventions and update CLAUDE.md to reflect the new app."
+5. [Q4, product-page endpoints: two repeat-safe endpoints or one toggle]
+   "Option 1. Use separate POST endpoints for adding and removing products.
+   Both actions should be safe to repeat without creating duplicates or
+   unintentionally reversing the customer's intended action. Return the
+   updated button partial using HTMX without reloading the page. Follow the
+   existing cart patterns and enforce ownership through request.user."
+6. [Q5, unavailable products] "Option 1. Allow customers to save both
+   available and unavailable products. Keep saved products visible if their
+   availability changes, display an Unavailable badge when applicable, and
+   allow customers to remove any saved product regardless of its
+   availability. The existing cart availability restrictions should remain
+   unchanged."
+7. [Q6, Remove on the My Wishlist page] "Option 1. Use a separate POST
+   endpoint for removing items from the My Wishlist page. Restrict the item
+   lookup to the signed-in customer's wishlist and return a 404 if the item
+   does not belong to them. Use HTMX to update the wishlist contents without
+   reloading the page, and display the empty state when the last item is
+   removed."
+8. [Q7, where the button appears and how saved state is computed] "Option 1.
+   Display the Save/Remove wishlist button on the product detail page only.
+   Determine the saved status through ProductDetailView rather than adding a
+   global context processor. Leave the catalog unchanged and include a My
+   Wishlist link in the navbar without an item count."
+9. [Q8, staff and admin wishlists] "Option 1. Allow all signed-in users,
+   including staff and administrators, to maintain their own personal
+   wishlist, consistent with the existing cart and checkout behavior. Staff
+   should not receive special access to other users' wishlists through the
+   storefront or back office. Do not add wishlist management to Django admin
+   or the staff dashboard, as administrative wishlist management is outside
+   the scope of this feature."
+10. [Q9, wishlist page rows and add-to-cart] "Option 2. Display the product
+    image, name linked to the product detail page, price, availability
+    status, Remove button, and existing Add to Cart button. Reuse the
+    existing cart partial and availability rules. Adding a product to the
+    cart should not remove it from the wishlist. Keep the two features
+    independent and do not introduce a separate Move to Cart workflow."
+11. [Q10, signed-out HTMX clicks] "Option 2. Handle signed-out HTMX requests
+    to wishlist endpoints using HX-Redirect so the customer is redirected to
+    the sign-in page and returned to the appropriate storefront page after
+    signing in. Apply this handling only to the wishlist endpoints. Document
+    the existing cart behavior as a potential future improvement without
+    modifying it."
+12. [Q11, demo wishlists in seed] "Option 1. Update the seed command to
+    populate demo wishlists, including available and unavailable products,
+    while leaving at least one demo customer with an empty wishlist. Ensure
+    the seed command handles wishlist data correctly during a reset. Do not
+    execute the seed command or reset the existing database. Preserve all
+    existing data and products."
+13. "/to-prd" (no arguments; this answered the agent's last question, which
+    recommended running `/to-prd` next.)
+14. "Show me the complete contents of prd/wishlist.md."
+15. "Append a session log to PROMPTS.md at the repo root, under today's date,
+    newest entry at the top. Record every prompt I gave you this session, in
+    order, including any corrections. End the entry with a short summary:
+    the outcome, any places where I deviated from a recommended answer or
+    asked follow-up questions, and anything that went sideways."
+
+### Summary
+- **Outcome:**
+  - Before asking anything, the agent read the code to settle what it could:
+    `Cart` is one per user and created on first use, the add-to-cart button
+    is an HTMX partial that swaps itself, CSRF is sent through `hx-headers`
+    in `base.html`, ownership comes from lookups scoped to `request.user`
+    that return 404 otherwise, and signed-out visitors get a sign-in link
+    with `?next=`. Later reads settled two more points without asking:
+    `CartItem.product` cascades (so `WishlistItem.product` will too), and
+    seed's reset deletes carts explicitly (so wishlists will be cleared the
+    same way).
+  - The design: a new `wishlist` app with `Wishlist` (one per user, created
+    by `for_user()`) and `WishlistItem` (product and `added_at`, unique per
+    wishlist). Repeat-safe add and remove POSTs keyed by product return the
+    detail-page button. A list-page remove keyed by item, scoped to the
+    owner, re-renders the contents and empty state. A navbar link with no
+    count, the button on the detail page only (`is_saved` from
+    `ProductDetailView`), unavailable products allowed, staff treated like
+    any user with no admin or back-office access, and the existing
+    add-to-cart partial on each row. `HX-Redirect` to sign-in for signed-out
+    HTMX requests, with `next` taken from `HX-Current-URL` and checked as a
+    same-site URL. Seed creates demo wishlists.
+  - PRD written to `prd/wishlist.md` (23 user stories) and shown in full in
+    prompt 14. No plan, code, migrations or commits. The seed command was not
+    run and the development database was not touched.
+- **Deviations:**
+  - Every recommended option was chosen (1, 1, 1, 1, 1, 1, 1, 1, 2, 2, 1,
+    then `/to-prd`). No follow-up questions were asked during the interview.
+  - Q8: the agent proposed staff access to customers' wishlists as the next
+    question. The user settled it in the same answer (no access through the
+    storefront, back office, Django admin or dashboard), so that question was
+    never asked.
+  - The user added constraints beyond the options:
+    - Navbar link with no item count (Q7; the agent had only said it would
+      ask about a count if wanted).
+    - The cart's signed-out HTMX behaviour documented as a future
+      improvement (Q10).
+    - Do not run seed or reset the existing database, and preserve all
+      existing data (Q11).
+- **Sideways:**
+  - The PRD's Further Notes first said "The session is logged in
+    PROMPTS.md" before any log existed. The agent caught this right after
+    writing the file and changed it to "should be added", then told the user
+    the log had not been written.
+  - Some statements made during the interview were inferred, not verified:
+    - That HTMX would swap the full login page into the button on an expired
+      session (Q10). This is reasoned from how `LoginRequiredMixin` and
+      HTMX's redirect handling work, not reproduced in a browser.
+    - That the add-to-cart button appears on catalog cards (Q7). This was
+      inferred from the cart context processor's docstring; `catalog.html`
+      was not opened.
+    - That other seeded features "presumably" show up populated (Q11). The
+      agent did read seed's reset and demo-cart code before writing the PRD.
+
+    Phase 1 should confirm the first two.
+  - The PRD names `CLAUDE.md`, `PROMPTS.md` and several classes
+    (`ProductDetailView`, `Cart.for_user`). The to-prd template forbids file
+    paths and code snippets, and the PRD contains neither, but these are
+    file and class names that could go stale.
+
 ## 2026-12-09 — Account Security Center: Phase 4, forgot-password reset flow, final review
 
 One Claude Code session on Dec 9, 2026. Prompts are quoted word for word,

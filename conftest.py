@@ -13,6 +13,7 @@ from django.contrib.auth import get_user_model
 from accounts.models import Address
 from orders.models import Cart, CartItem, Coupon
 from products.models import Category, Product, Tag
+from wishlist.models import Wishlist
 
 
 @pytest.fixture(autouse=True)
@@ -131,3 +132,8 @@ def expired_coupon(db):
 @pytest.fixture
 def retired_coupon(db):
     return Coupon.objects.create(code="LEAKED20", percent_off=20, is_active=False)
+
+
+@pytest.fixture
+def wishlist(customer):
+    return Wishlist.for_user(customer)

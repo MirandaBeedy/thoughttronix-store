@@ -30,6 +30,12 @@ A server-rendered Django 6 storefront and back office. The PRD (`prd/core-platfo
   placeholder.
 - `orders/` — cart, checkout, coupons, orders, and back-office order and
   coupon management (`plans/coupons.md` records the coupon design)
+- `wishlist/` — each user's private wishlist (`Wishlist`, one per user and
+  created lazily by `Wishlist.for_user`, and `WishlistItem`, unique per
+  product and cascading on product delete). Unlike the cart, it accepts
+  unavailable products. Every lookup goes through `request.user`'s own
+  wishlist, and staff get no special access. `prd/wishlist.md` and
+  `plans/wishlist.md` record the design.
 - `dashboard/` — the staff analytics dashboard
 - `PROMPTS.md` — the AI-usage log; append entries, never rewrite history
 - `templates/` — project-level templates (`base.html`); app templates live in
