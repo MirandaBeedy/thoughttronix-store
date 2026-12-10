@@ -12,7 +12,11 @@ Demo logins (documented in the README):
     admin / admin123        superuser
     employee / employee123  staff, "Junior Thought Curator"
     customer / customer123  a plain customer, with order history, a live cart,
-                            and two saved addresses
+                            two saved addresses, and a wishlist of four
+                            products (two of them unavailable)
+
+Every other account, the staff logins included, has an empty wishlist, so
+the wishlist's empty state can be shown too.
 """
 
 import random
@@ -28,6 +32,7 @@ from django.utils.text import slugify
 from accounts.models import Address
 from orders.models import Cart, Coupon, Order, OrderItem
 from products.models import Category, Product, Tag
+from wishlist.models import Wishlist, WishlistItem
 
 TAGS = [
     "always listening",
@@ -475,6 +480,16 @@ CUSTOMER_CART = [
     ("whisper-alarm-clock", 1),
 ]
 
+# The customer demo login's wishlist: (product slug, days ago saved). Two
+# are unavailable, none are in the cart, and the spread-out ages make the
+# newest-first order visible.
+CUSTOMER_WISHLIST = [
+    ("mindsync-duo", 1),
+    ("echopatch", 4),
+    ("moodset", 11),
+    ("mindsync-gen-1", 26),
+]
+
 # The customer demo login's visible order history: (days ago, status,
 # [(product slug, quantity), ...]). Statuses follow age, like the
 # background orders, plus one recent order still in flight.
@@ -506,7 +521,10 @@ CARD_LAST4S = ["4242", "4111", "1881", "0005"]
 
 
 class Command(BaseCommand):
-    help = "Wipe and rebuild the demo world: catalog, tags, and demo accounts."
+    help = (
+        "Wipe and rebuild the demo world: catalog, tags, demo accounts, "
+        "carts, wishlists, orders, and coupons."
+    )
 
     @transaction.atomic
     def handle(self, *args, **options):
@@ -515,6 +533,7 @@ class Command(BaseCommand):
         self._create_catalog(tags)
         self._create_users()
         self._create_customer_cart()
+        self._create_customer_wishlist()
         self._create_customer_addresses()
         self._create_orders()
         self._create_coupons()
@@ -527,7 +546,8 @@ class Command(BaseCommand):
                 f"{get_user_model().objects.count()} users, "
                 f"{Order.objects.count()} orders, "
                 f"{Coupon.objects.count()} coupons, "
-                f"and a live cart for 'customer'."
+                f"{WishlistItem.objects.count()} wishlist items, "
+                f"and a live cart and wishlist for 'customer'."
             )
         )
 
@@ -537,6 +557,8 @@ class Command(BaseCommand):
         # Before products: a product coupon PROTECTs its product.
         Coupon.objects.all().delete()
         Cart.objects.all().delete()
+        WishlistItem.objects.all().delete()
+        Wishlist.objects.all().delete()
         Product.objects.all().delete()
         Tag.objects.all().delete()
         Category.objects.all().delete()
@@ -598,6 +620,22 @@ class Command(BaseCommand):
         cart = Cart.for_user(customer)
         for slug, quantity in CUSTOMER_CART:
             cart.items.create(product=Product.objects.get(slug=slug), quantity=quantity)
+
+    def _create_customer_wishlist(self):
+        """Fill 'customer''s wishlist from ``CUSTOMER_WISHLIST``.
+
+        Rebuilds the list from scratch, so repeating it gives the same
+        result. Every other account is left with an empty wishlist.
+        """
+        customer = get_user_model().objects.get(username="customer")
+        wishlist = Wishlist.for_user(customer)
+        wishlist.items.all().delete()
+        now = timezone.now()
+        for slug, days_ago in CUSTOMER_WISHLIST:
+            wishlist.items.create(
+                product=Product.objects.get(slug=slug),
+                added_at=now - timedelta(days=days_ago),
+            )
 
     def _create_customer_addresses(self):
         """Two saved addresses for 'customer': home is both defaults, work

@@ -921,3 +921,83 @@ def test_cart_htmx_views_keep_their_standard_sign_in_redirect(client, product):
     assert response.url.startswith(reverse("accounts:login"))
     assert "HX-Redirect" not in response.headers
     assert not CartItem.objects.exists()
+
+
+# --- Seed: the demo wishlists ------------------------------------------------
+# These call the seed's helpers directly, inside the test database; the seed
+# command itself is never invoked.
+
+
+@pytest.fixture
+def seed_command():
+    from products.management.commands.seed import Command
+
+    return Command()
+
+
+@pytest.fixture
+def seed_catalog(db, seed_command):
+    """The seed's real catalog, built through its own helpers."""
+    seed_command._create_catalog(seed_command._create_tags())
+
+
+def test_seed_wishlist_saves_several_products_newest_first(
+    seed_command, seed_catalog, customer
+):
+    from products.management.commands.seed import CUSTOMER_WISHLIST
+
+    seed_command._create_customer_wishlist()
+
+    items = list(Wishlist.for_user(customer).items_newest_first())
+    newest_first = [slug for slug, _ in sorted(CUSTOMER_WISHLIST, key=lambda e: e[1])]
+    assert len(items) >= 3
+    assert [item.product.slug for item in items] == newest_first
+    assert any(not item.product.is_available for item in items)
+    added = [item.added_at for item in items]
+    assert len(set(added)) == len(added)
+    # Spread out: at least a day between neighbours.
+    assert all(
+        a - b >= timedelta(days=1) for a, b in zip(added, added[1:], strict=False)
+    )
+
+
+def test_seed_wishlist_leaves_other_accounts_empty(
+    seed_command, seed_catalog, customer, other_customer, staff_user
+):
+    seed_command._create_customer_wishlist()
+
+    assert not WishlistItem.objects.exclude(wishlist__user=customer).exists()
+    assert not Wishlist.for_user(other_customer).items.exists()
+    assert not Wishlist.for_user(staff_user).items.exists()
+
+
+def test_seed_wishlist_is_idempotent(seed_command, seed_catalog, customer):
+    seed_command._create_customer_wishlist()
+    first = list(
+        Wishlist.for_user(customer)
+        .items_newest_first()
+        .values_list("product__slug", flat=True)
+    )
+
+    seed_command._create_customer_wishlist()
+    second = list(
+        Wishlist.for_user(customer)
+        .items_newest_first()
+        .values_list("product__slug", flat=True)
+    )
+
+    assert first == second
+    assert Wishlist.objects.count() == 1
+    assert WishlistItem.objects.count() == len(first)
+
+
+def test_seed_wipe_clears_every_wishlist(
+    seed_command, seed_catalog, customer, other_customer
+):
+    seed_command._create_customer_wishlist()
+    Wishlist.for_user(other_customer).add(Product.objects.get(slug="seraphine"))
+
+    seed_command._wipe()
+
+    assert not WishlistItem.objects.exists()
+    assert not Wishlist.objects.exists()

@@ -28,6 +28,93 @@ Each entry has this shape:
     - **Deviations:** recommendations overridden, follow-up questions asked
     - **Sideways:** failures, wrong turns, and how they were caught
 
+## 2026-12-10 — Customer wishlist: Phase 5, demo world and wrap-up (with `/implement` and `/tdd`)
+
+One Claude Code session on Dec 10, 2026, started after `/clear`. Prompts
+are quoted word for word, with paragraph breaks joined. The session ran the
+`implement` skill, which handed off to the `tdd` skill, and built Phase 5,
+the last phase of `plans/wishlist.md`. No `seed`, no `migrate`, and no
+database reset were run against the development database.
+
+### Prompts
+1. "/implement @prd/wishlist.md @plans/wishlist.md implement phase 5"
+2. "Yes, I approve the empty set of TDD candidates and the proposed Phase 5
+   implementation. Proceed as planned. Ensure all seed-related testing uses
+   an isolated test database and do not run seed or reset against our
+   existing db.sqlite3. Leave the unrelated existing tests unchanged."
+3. "Phase 5 verification passed. All four seed tests passed independently.
+   I approve Phase 5. Update PROMPTS.md following the established format,
+   including the approved empty TDD candidate set, implementation, feedback
+   loops, verification results, and database safety precautions. Allow me
+   to review the entry before committing and pushing."
+
+### Summary
+- **Outcome:**
+  - TDD: the agent proposed an empty candidate set. The `tdd` skill rules
+    out seed data, copy and documentation, and Phase 5 is all three. The
+    user approved the empty set along with the implementation plan, so
+    there were no RED or GREEN checkpoints. The helper's behavior was still
+    covered by ordinary tests.
+  - `products/management/commands/seed.py`:
+    - `_wipe` deletes `WishlistItem` and `Wishlist` explicitly, right after
+      carts.
+    - A new `CUSTOMER_WISHLIST` list (product slug, days ago) and a
+      `_create_customer_wishlist()` helper, called from `handle`, give the
+      demo `customer` four saved products: MindSync Duo (1 day ago),
+      EchoPatch (4 days, unavailable), MoodSet (11 days) and MindSync Gen 1
+      (26 days, unavailable). None are in the customer's cart.
+    - The helper clears and rebuilds the list, so repeating it gives the
+      same result.
+    - Every other account keeps an empty wishlist. That covers the
+      background customers and the `employee` and `admin` logins, so the
+      empty state can be shown by signing in as `employee`.
+    - The module docstring, the `help` text and the completion message
+      mention wishlists. The message now reports the wishlist item count
+      and "a live cart and wishlist for 'customer'".
+  - `wishlist/tests.py` got four tests. They call the seed's helpers
+    (`_create_tags`, `_create_catalog`, `_create_customer_wishlist`,
+    `_wipe`) on a `Command()` instance and never invoke the command:
+    - the demo customer has several items, newest first, at least one
+      unavailable, with distinct `added_at` values at least a day apart
+    - other accounts, staff included, stay empty
+    - running the helper twice gives the same items, with one wishlist
+    - the wipe clears every wishlist and item
+  - Feedback loops: `uv run ruff format .` and `uv run ruff check .` were
+    clean, and the full suite passed (582 tests).
+  - Verification: the plan keeps `seed` away from the development
+    database, so the manual check was non-destructive. It covered
+    `manage.py help seed`, reading the docstring and `CUSTOMER_WISHLIST`,
+    and running the seed tests on their own. The user reported that
+    verification passed and that all four seed tests passed independently.
+    The demo itself can be seen after the user chooses to run `seed`.
+  - Database safety: every seed test ran in pytest-django's isolated test
+    database. The agent ran no `seed`, `migrate`, reset or shell command
+    against `db.sqlite3`, and `git status` showed `db.sqlite3` unchanged
+    from its committed copy. So unlike Phases 3 and 4, no cleanup or
+    restore was needed.
+- **Deviations:**
+  - The user overrode no recommendations. They added three requirements
+    with their approval: seed testing must use an isolated test database,
+    `seed` and resets must never touch `db.sqlite3`, and unrelated tests
+    must stay unchanged.
+  - The agent pointed out that two existing tests in `products/tests.py`
+    call `call_command("seed")`, against CLAUDE.md's "tests never invoke
+    the seed command". As the user asked, they were left unchanged. They
+    run only in the test database.
+  - No follow-up questions from the agent.
+- **Sideways:**
+  - The first lint run failed on ruff B905 (`zip()` without `strict=`) in
+    the new spread-out check. The agent added `strict=False` and re-ran.
+  - The first full suite run had one error. The wipe test used the shared
+    `product` fixture, whose "Home Assistants" category clashed with the
+    seed catalog's category slug (`IntegrityError`). The agent switched the
+    test to the seed's own `seraphine` product. This was a mechanical
+    fixture change, and what the test checks didn't change. The re-run
+    passed.
+  - The full suite is slow (about four minutes on the first run and nine on
+    the second). The agent ran it in the foreground with a 10-minute
+    timeout, so nothing had to be fetched from a background run.
+
 ## 2026-12-10 — Customer wishlist: Phase 4, signed-out visitors and expired sessions (with `/implement` and `/tdd`)
 
 One Claude Code session across Dec 9 and 10, 2026, started after `/clear`.
