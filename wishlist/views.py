@@ -16,7 +16,7 @@ from django.views.generic import TemplateView
 
 from products.models import Product
 
-from .models import Wishlist
+from .models import Wishlist, WishlistItem
 
 
 class WishlistView(LoginRequiredMixin, TemplateView):
@@ -63,3 +63,16 @@ class RemoveFromWishlistView(WishlistButtonView):
 
     def act(self, wishlist, product):
         wishlist.remove(product)
+
+
+class RemoveWishlistItemView(LoginRequiredMixin, View):
+    """The list-page Remove: delete one item, then re-render the contents."""
+
+    def post(self, request, pk):
+        item = get_object_or_404(WishlistItem, pk=pk, wishlist__user=request.user)
+        item.delete()
+        return render(
+            request,
+            "wishlist/partials/_wishlist_contents.html",
+            {"items": item.wishlist.items_newest_first()},
+        )

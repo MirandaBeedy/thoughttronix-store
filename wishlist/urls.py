@@ -13,4 +13,10 @@ urlpatterns = [
         views.RemoveFromWishlistView.as_view(),
         name="remove",
     ),
+    # List-page action — keyed by wishlist item pk, returns the contents.
+    path(
+        "wishlist/items/<int:pk>/remove/",
+        views.RemoveWishlistItemView.as_view(),
+        name="remove_item",
+    ),
 ]

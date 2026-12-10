@@ -646,3 +646,131 @@ def test_wishlist_contents_partial_does_not_extend_base(rf, customer):
 
     assert "<html" not in html
     assert "Your wishlist is empty" in html
+
+
+# --- Removing from the My Wishlist page -------------------------------------
+
+
+def remove_item_url(item):
+    return reverse("wishlist:remove_item", args=[item.pk])
+
+
+def test_remove_item_deletes_it_and_returns_the_rest_newest_first(
+    client, customer, wishlist, product, unavailable_product, category
+):
+    oldest = Product.objects.create(
+        name="Murmur Earbuds", slug="murmur-earbuds", price="89.00", category=category
+    )
+    now = timezone.now()
+    items = {}
+    for saved, days_ago in [(oldest, 3), (product, 2), (unavailable_product, 1)]:
+        items[saved] = wishlist.add(saved)
+        items[saved].added_at = now - timedelta(days=days_ago)
+        items[saved].save()
+    client.force_login(customer)
+
+    response = client.post(remove_item_url(items[product]))
+
+    assert response.status_code == HTTPStatus.OK
+    assert not wishlist.contains(product)
+    page = response.content.decode()
+    assert f'id="wishlist-item-{items[product].pk}"' not in page
+    assert product.name not in page
+    assert page.index(unavailable_product.name) < page.index(oldest.name)
+    assert "{% extends" not in page and "<html" not in page
+
+
+@pytest.mark.parametrize("actor", ["other_customer", "staff_user", "admin_user"])
+def test_remove_item_outside_own_wishlist_is_404_and_changes_nothing(
+    request, client, wishlist, product, actor
+):
+    """Nobody — customer, staff or superuser — removes another's item."""
+    item = wishlist.add(product)
+    client.force_login(request.getfixturevalue(actor))
+
+    others_item = client.post(remove_item_url(item))
+    missing_item = client.post(reverse("wishlist:remove_item", args=[item.pk + 1000]))
+
+    assert others_item.status_code == HTTPStatus.NOT_FOUND
+    assert missing_item.status_code == HTTPStatus.NOT_FOUND
+    assert WishlistItem.objects.filter(pk=item.pk).exists()
+    assert wishlist.contains(product)
+
+
+def test_removing_the_last_item_returns_the_empty_state(
+    client, customer, wishlist, product
+):
+    item = wishlist.add(product)
+    client.force_login(customer)
+
+    page = client.post(remove_item_url(item)).content.decode()
+
+    catalog_link = find_element(
+        parse_html(page),
+        lambda el: (
+            el.name == "a"
+            and dict(el.attributes).get("href") == reverse("products:catalog")
+        ),
+    )
+    assert not wishlist.items.exists()
+    assert "Your wishlist is empty" in page
+    assert catalog_link is not None
+    assert "wishlist-item-" not in page
+
+
+def test_every_row_has_a_remove_button(
+    client, customer, wishlist, product, unavailable_product
+):
+    """Available or not, each row posts its own item to remove_item."""
+    items = [wishlist.add(product), wishlist.add(unavailable_product)]
+    client.force_login(customer)
+
+    page = client.get(list_url()).content.decode()
+
+    for item in items:
+        url = remove_item_url(item)
+        remove = find_element(
+            wishlist_row(page, item),
+            lambda el, url=url: (
+                el.name == "button" and dict(el.attributes).get("hx-post") == url
+            ),
+        )
+        assert remove is not None, f"no Remove button for {item}"
+        assert dict(remove.attributes).get("hx-target") == "#wishlist-contents"
+        assert "Remove" in str(remove)
+
+
+def test_remove_item_refuses_get(client, customer, wishlist, product):
+    item = wishlist.add(product)
+    client.force_login(customer)
+
+    response = client.get(remove_item_url(item))
+
+    assert response.status_code == HTTPStatus.METHOD_NOT_ALLOWED
+    assert wishlist.contains(product)
+
+
+def test_signed_out_remove_item_redirects_and_changes_nothing(
+    client, wishlist, product
+):
+    item = wishlist.add(product)
+
+    response = client.post(remove_item_url(item))
+
+    assert response.status_code == HTTPStatus.FOUND
+    assert response.url.startswith(reverse("accounts:login"))
+    assert wishlist.contains(product)
+
+
+def test_remove_item_keeps_the_rows_add_to_cart_buttons(
+    client, customer, wishlist, product, unavailable_product
+):
+    """The swapped-in list renders the same rows as the page itself."""
+    wishlist.add(product)
+    doomed = wishlist.add(unavailable_product)
+    client.force_login(customer)
+
+    page = client.post(remove_item_url(doomed)).content.decode()
+
+    assert reverse("orders:add", args=[product.pk]) in page
+    assert "Add to cart" in page

@@ -28,6 +28,141 @@ Each entry has this shape:
     - **Deviations:** recommendations overridden, follow-up questions asked
     - **Sideways:** failures, wrong turns, and how they were caught
 
+## 2026-12-09 — Customer wishlist: Phase 3, remove from the wishlist page (with `/implement` and `/tdd`)
+
+One Claude Code session on Dec 9, 2026, started after `/clear`. Prompts are
+quoted word for word, with paragraph breaks joined. The session ran the
+project's new `implement` skill (`.claude/skills/implement/SKILL.md`), which
+handed off to the `tdd` skill for three behaviors. It built Phase 3 of
+`plans/wishlist.md`, guided the user's manual browser check, compared the
+development database against the Phase 2 commit, and restored `db.sqlite3`
+from git. No `seed`, no database reset, and Phase 4 was not started.
+
+### Prompts
+1. "/implement @prd/wishlist.md @plans/wishlist.md implement phase 3"
+2. "I approve all three TDD candidates. Proceed with the first behavior,
+   following the TDD skill and stopping at each required approval
+   checkpoint."
+3. "I approve this test as the definition of behavior 1. Proceed with the
+   minimum implementation needed to make it pass, rerun the test and
+   relevant regression tests, and stop for approval before moving to
+   behavior 2."
+4. "Behavior 1 is approved. The implementation correctly deletes the
+   requested item and returns the remaining wishlist items in newest-first
+   order. Proceed with behavior 2 and stop at the RED approval checkpoint."
+5. "I approve this test as the definition of behavior 2. It correctly covers
+   unauthorized removal attempts by customers, staff, and superusers,
+   nonexistent item IDs, and preservation of the owner's saved item.
+   Proceed with the minimum implementation needed to make the test pass,
+   rerun the test and relevant regression tests, and stop for approval
+   before moving to behavior 3."
+6. "Behavior 2 is approved. The ownership-scoped lookup correctly enforces
+   authorization and returns 404 for unauthorized or nonexistent items.
+   Proceed with behavior 3. If the test passes immediately, retain it as a
+   regression test and explain why no RED cycle was necessary. Do not
+   artificially introduce a failure."
+7. "Behavior 3 is approved. Retaining it as a regression test is
+   appropriate because the existing implementation already satisfies the
+   requirement. Proceed with the remaining Phase 3 acceptance criteria using
+   the normal implementation and testing process. Follow the implement
+   skill and stop for manual browser verification before logging or
+   committing. Do not begin Phase 4."
+8. "All Phase 3 manual browser verification tests passed. Clean up the
+   temporary data created during manual verification and compare the
+   database against the Phase 2 committed version. Preserve all preexisting
+   data and verify all rows and ID counters match before restoring
+   db.sqlite3 to the committed version. Do not run seed or reset the
+   database. Report the cleanup results before logging or committing."
+9. "Phase 3 is approved. Write the Phase 3 session entry at the top of
+   PROMPTS.md following the existing format. Include all prompts,
+   corrections, TDD results, manual verification, and database cleanup.
+   When committing, include the new .claude/skills/implement/ folder because
+   it was created for this lab. Allow me to review the log before
+   committing."
+
+### Summary
+- **Outcome:**
+  - The agent proposed three TDD behaviors and the user approved all three:
+    1. Removing an item deletes it and returns the contents partial with the
+       remaining items, newest first. The first run was a real RED: the
+       scaffolded view re-rendered the list but didn't delete anything, so
+       the test failed with `assert not True`. Minimal GREEN was one line,
+       `wishlist.items.filter(pk=pk).delete()`, and the regression run of
+       `wishlist` and `orders` passed (300 tests).
+    2. An item outside the signed-in user's wishlist returns 404 and changes
+       nothing. The test is parametrized over `other_customer`,
+       `staff_user` and `admin_user` and also posts a missing pk. It went
+       RED on `assert 200 == 404` for all three users, because the
+       filter-and-delete from behavior 1 silently accepted a foreign pk. The
+       agent had flagged that gap when it reported behavior 1. GREEN replaced
+       it with the cart's pattern,
+       `get_object_or_404(WishlistItem, pk=pk, wishlist__user=request.user)`,
+       which also stops a rejected request from creating a wishlist. The
+       regression run passed (303 tests).
+    3. Removing the last item returns the empty state. The agent predicted
+       before writing the test that it would pass immediately, and it did:
+       the view re-renders `_wishlist_contents.html`, whose empty-state
+       branch Phase 2 built and tested. As the user instructed, there was
+       no RED and no artificial failure, and the test was kept as a
+       regression guard.
+  - The rest was built and tested the normal way:
+    - `wishlist:remove_item` at `wishlist/items/<pk>/remove/`, served by
+      `RemoveWishlistItemView`, which requires sign-in and accepts POST only.
+    - A Remove button on every row, next to the unchanged add-to-cart
+      button. It posts to `remove_item`, targets `#wishlist-contents`, uses
+      `hx-disabled-elt="this"`, and is styled like the cart's Remove.
+    - New tests: a Remove button on every row (available or not), GET
+      refused with 405, a signed-out POST redirected to sign-in with nothing
+      changed, and the swapped-in list keeping its add-to-cart buttons
+      (`cart_quantities` comes from the context processor).
+  - `ruff format` and `ruff check` were clean, and the full suite passed
+    (561 tests).
+  - The user ran the manual browser check, and every step passed: removing
+    an available row and an unavailable row in place, add-to-cart still
+    working, the empty state after the last removal, a reload, and staff
+    isolation.
+  - Database cleanup:
+    - The agent backed up the working database, extracted
+      `HEAD:db.sqlite3` (unchanged since the Phase 1 commit), and diffed the
+      schema and every table row by row.
+    - The schema was identical. Every committed row was still present.
+      The only changes came from verification: `last_login` for `customer`
+      and `employee` (no other column changed), one session, cart item 10
+      (one EchoPaw in `customer`'s cart), two empty wishlists (ids 2 and
+      3), and the counters for `orders_cartitem` (8 → 10),
+      `wishlist_wishlist` (1 → 3) and `wishlist_wishlistitem` (3 → 6).
+    - Because the current data was the committed data plus verification
+      leftovers, the agent restored `db.sqlite3` from git rather than
+      editing rows. The file's git hash matches `HEAD`, a re-diff showed no
+      differences in any table or counter, and `git status` no longer lists
+      it.
+- **Deviations:**
+  - The user overrode no recommendations. Every TDD checkpoint was approved
+    as presented.
+  - The user decided up front how to handle a test that passed on its first
+    run: keep it as a regression test and explain, rather than force a RED.
+  - The user asked for the database to be checked row by row and counter by
+    counter before restoring, and for the cleanup report before logging.
+  - The user asked for the untracked `.claude/skills/implement/` folder to
+    go into the Phase 3 commit, because it was created for this lab.
+  - No follow-up questions. The `implement` skill had the agent offer the
+    browser-check steps without being asked.
+- **Sideways:**
+  - The agent repeated Phase 2's encoding mistake. A Python edit to
+    `wishlist/urls.py` used Windows' default cp1252 encoding, wrote the new
+    comment's em dash as byte `0x97`, and the first test run hit a
+    `SyntaxError` instead of a RED. The agent fixed the byte, confirmed both
+    files decode as UTF-8, and re-ran to get a real RED.
+  - The first regression run exceeded the 120-second tool timeout and
+    finished in the background (300 passed). The agent waited for it before
+    reporting GREEN.
+  - `ruff check` flagged the Remove-button test twice: B023 (a lambda
+    capturing the loop variable), then B008 (a function call in an argument
+    default). The agent fixed both mechanically without changing what the
+    test asserts.
+  - Restoring the database logged out any open browser session, because the
+    session row was removed.
+
 ## 2026-12-09 — Customer wishlist: Phase 2, the My Wishlist page (with `/tdd`)
 
 One Claude Code session on Dec 9, 2026, started after `/clear`. Prompts are
