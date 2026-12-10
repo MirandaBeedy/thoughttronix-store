@@ -1,5 +1,6 @@
 from datetime import timedelta
 from http import HTTPStatus
+from urllib.parse import parse_qs, urlsplit
 
 import pytest
 from django.contrib.auth import get_user_model
@@ -340,12 +341,22 @@ def test_detail_shows_button_for_unavailable_product(
     assert add_url(unavailable_product) in page
 
 
-def test_detail_shows_no_wishlist_button_when_signed_out(client, product):
+def test_detail_shows_a_sign_in_link_when_signed_out(client, product):
+    """Visitors get a plain link to sign in that returns them to the product."""
     page = client.get(product.get_absolute_url()).content.decode()
 
-    assert ADD_LABEL not in page
+    def is_save_link(el):
+        text = "".join(c for c in el.children if isinstance(c, str)).strip()
+        return el.name == "a" and text == ADD_LABEL
+
+    link = find_element(parse_html(page), is_save_link)
+    assert link is not None, "no sign-in link labelled Save to wishlist"
+    href = urlsplit(dict(link.attributes)["href"])
+    assert href.path == reverse("accounts:login")
+    assert parse_qs(href.query)["next"] == [product.get_absolute_url()]
+    assert not any(name.startswith("hx-") for name, _ in link.attributes)
     assert REMOVE_LABEL not in page
-    assert "/wishlist/" not in page
+    assert add_url(product) not in page
 
 
 def test_detail_does_not_create_a_wishlist(client, customer, product):
@@ -774,3 +785,139 @@ def test_remove_item_keeps_the_rows_add_to_cart_buttons(
 
     assert reverse("orders:add", args=[product.pk]) in page
     assert "Add to cart" in page
+
+
+# --- Signed-out visitors and expired sessions -------------------------------
+
+
+def hx_redirect_target(response):
+    """Split an ``HX-Redirect`` header into its path and its ``next`` value."""
+    target = urlsplit(response.headers["HX-Redirect"])
+    return target.path, parse_qs(target.query).get("next", [None])[0]
+
+
+def test_signed_out_htmx_post_gets_hx_redirect_back_to_the_current_page(
+    client, wishlist, product
+):
+    """An expired session sends the whole page to sign-in, not into the button."""
+    current = f"http://testserver{product.get_absolute_url()}"
+
+    response = client.post(
+        add_url(product), headers={"HX-Request": "true", "HX-Current-URL": current}
+    )
+
+    assert response.status_code == HTTPStatus.OK
+    assert "Location" not in response.headers
+    assert hx_redirect_target(response) == (
+        reverse("accounts:login"),
+        product.get_absolute_url(),
+    )
+    assert not wishlist.contains(product)
+
+
+@pytest.mark.parametrize(
+    "current",
+    [
+        None,
+        "https://evil.example/products/seraphine-home-hub/",
+        "//evil.example/products/seraphine-home-hub/",
+    ],
+    ids=["missing", "off-site", "scheme-relative"],
+)
+def test_signed_out_htmx_post_falls_back_to_the_wishlist_page(
+    client, wishlist, product, current
+):
+    """Only a same-site current URL is trusted as ``next``."""
+    headers = {"HX-Request": "true"}
+    if current is not None:
+        headers["HX-Current-URL"] = current
+
+    response = client.post(add_url(product), headers=headers)
+
+    assert response.status_code == HTTPStatus.OK
+    assert hx_redirect_target(response) == (
+        reverse("accounts:login"),
+        reverse("wishlist:list"),
+    )
+    assert not wishlist.contains(product)
+
+
+@pytest.mark.parametrize(
+    "current",
+    [
+        "",
+        "not a url",
+        "javascript:alert(1)",
+        "http://[::1",
+        "http://testserver",
+        "http://testserver/\\evil.example/",
+    ],
+    ids=["empty", "relative", "javascript", "bad-ipv6", "no-path", "backslash"],
+)
+def test_malformed_current_url_falls_back_to_the_wishlist_page(
+    client, product, current
+):
+    response = client.post(
+        add_url(product), headers={"HX-Request": "true", "HX-Current-URL": current}
+    )
+
+    assert hx_redirect_target(response)[1] == reverse("wishlist:list")
+
+
+def mutating_url(name, product, item):
+    """The URL of a wishlist mutating endpoint for a saved product."""
+    if name == "wishlist:remove_item":
+        return remove_item_url(item)
+    return reverse(name, args=[product.pk])
+
+
+MUTATING_ENDPOINTS = ["wishlist:add", "wishlist:remove", "wishlist:remove_item"]
+
+
+@pytest.mark.parametrize("name", MUTATING_ENDPOINTS)
+def test_every_mutating_endpoint_hx_redirects_when_signed_out(
+    client, wishlist, product, unavailable_product, name
+):
+    """Including the list-page Remove: the wishlist page itself is ``next``."""
+    item = wishlist.add(product)
+    target = unavailable_product if name == "wishlist:add" else product
+    current = f"http://testserver{list_url()}"
+
+    response = client.post(
+        mutating_url(name, target, item),
+        headers={"HX-Request": "true", "HX-Current-URL": current},
+    )
+
+    assert response.status_code == HTTPStatus.OK
+    assert hx_redirect_target(response) == (reverse("accounts:login"), list_url())
+    assert list(wishlist.items.values_list("product", flat=True)) == [product.pk]
+
+
+@pytest.mark.parametrize("name", MUTATING_ENDPOINTS)
+def test_signed_out_get_to_a_mutating_endpoint_changes_nothing(
+    client, wishlist, product, name
+):
+    item = wishlist.add(product)
+
+    response = client.get(mutating_url(name, product, item))
+
+    assert response.status_code == HTTPStatus.FOUND
+    assert response.url.startswith(reverse("accounts:login"))
+    assert "HX-Redirect" not in response.headers
+    assert wishlist.contains(product)
+
+
+def test_cart_htmx_views_keep_their_standard_sign_in_redirect(client, product):
+    """The HX-Redirect fix is the wishlist's only; the cart is a follow-up."""
+    response = client.post(
+        reverse("orders:add", args=[product.pk]),
+        headers={
+            "HX-Request": "true",
+            "HX-Current-URL": f"http://testserver{product.get_absolute_url()}",
+        },
+    )
+
+    assert response.status_code == HTTPStatus.FOUND
+    assert response.url.startswith(reverse("accounts:login"))
+    assert "HX-Redirect" not in response.headers
+    assert not CartItem.objects.exists()

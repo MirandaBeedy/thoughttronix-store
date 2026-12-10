@@ -28,6 +28,168 @@ Each entry has this shape:
     - **Deviations:** recommendations overridden, follow-up questions asked
     - **Sideways:** failures, wrong turns, and how they were caught
 
+## 2026-12-10 — Customer wishlist: Phase 4, signed-out visitors and expired sessions (with `/implement` and `/tdd`)
+
+One Claude Code session across Dec 9 and 10, 2026, started after `/clear`.
+Prompts are quoted word for word, with paragraph breaks joined. The session
+ran the `implement` skill, which handed off to the `tdd` skill for three
+behaviors. It built Phase 4 of `plans/wishlist.md`, guided the user's manual
+browser check, cleaned the verification data out of the development
+database, and restored `db.sqlite3` from git. No `seed`, no database reset,
+and Phase 5 was not started.
+
+### Prompts
+1. "/implement @prd/wishlist.md @plans/wishlist.md implement phase 4"
+2. "I approve all three TDD candidates. Proceed with behavior 1, following
+   the TDD skill and stopping at each required approval checkpoint."
+3. "I approve this test as the definition of behavior 1, including the HTTP
+   200 response and relative next path. Proceed with the minimum
+   implementation needed to make the test pass, rerun the test and relevant
+   regression tests, and stop for approval before moving to behavior 2."
+4. "Behavior 1 is approved. The implementation correctly handles signed-out
+   HTMX requests while preserving standard non-HTMX redirects. Proceed with
+   behavior 2 and stop at the RED approval checkpoint."
+5. "I approve this test as the definition of behavior 2. Proceed with the
+   minimum implementation needed to make the test pass using Django's URL
+   validation utility. Ensure malformed URLs safely fall back to the
+   wishlist page. Rerun the test and relevant regression tests, and stop
+   for approval before moving to behavior 3."
+6. "Tool loaded."
+7. "Report the completed regression test results for behavior 2 and stop at
+   the GREEN approval checkpoint."
+8. "Behavior 2 is approved. The implementation correctly validates
+   same-site URLs and safely handles missing, external, and malformed URLs.
+   Proceed with behavior 3 and stop at the RED approval checkpoint."
+9. "I approve this test as the definition of behavior 3, including the Save
+   to wishlist label and canonical product URL for next. Proceed with the
+   minimum implementation needed to make the test pass, rerun the test and
+   relevant regression tests, and stop at the GREEN approval checkpoint."
+10. "Report the completed regression test results for behavior 3 and stop
+    at the GREEN approval checkpoint."
+11. "Behavior 3 is approved. Proceed with the remaining Phase 4 acceptance
+    criteria using the normal implementation and testing process. Follow
+    the implement skill and stop for manual browser verification before
+    logging or committing. Do not begin Phase 5."
+12. "All Phase 4 manual browser verification tests passed. Clean up the
+    temporary data created during manual verification and compare the
+    database against the Phase 3 committed version. Preserve all
+    preexisting data and verify all rows and ID counters match before
+    restoring db.sqlite3 to the committed version. Do not run seed or reset
+    the database. Report the cleanup results before logging or committing."
+13. "Yes. Phase 4 is approved. Write the Phase 4 PROMPTS.md entry following
+    the established format, including every prompt in order, any
+    corrections, TDD results, manual verification, and database cleanup.
+    Allow me to review the entry before committing and pushing."
+
+### Summary
+- **Outcome:**
+  - The agent proposed three TDD behaviors and the user approved all three:
+    1. A signed-out HTMX POST gets an `HX-Redirect` to sign-in, with `next`
+       taken from a same-site `HX-Current-URL`. Before writing the test,
+       the agent checked the vendored `htmx.min.js` and confirmed htmx acts
+       on `HX-Redirect` before it looks at the status or swaps anything.
+       The test fixed two choices the user approved explicitly: status 200
+       (the django-htmx convention) and `next` cut down to a relative path.
+       It went RED on `assert 302 == 200`: plain `LoginRequiredMixin`
+       redirected, the XHR would follow that redirect, and `next` pointed at
+       the POST endpoint. GREEN added `HtmxLoginRequiredMixin`, which
+       overrides `handle_no_permission`. Non-HTMX requests keep the standard
+       redirect, and HTMX requests get an empty 200 whose `HX-Redirect` is
+       built with Django's `redirect_to_login`. The regression run of
+       `wishlist`, `products` and `orders` passed (402 tests).
+    2. A missing, off-site or scheme-relative `HX-Current-URL` falls back to
+       `next=/wishlist/`. The test is parametrized over the three cases and
+       went RED on the `next` assertion in all three: an empty `next` for
+       the missing header, and the foreign URL's path kept for the other
+       two. GREEN added `get_htmx_next_url()`, which uses Django's
+       `url_has_allowed_host_and_scheme`. The user asked for malformed URLs
+       to fall back safely, so the agent added two guards beyond Django's
+       check. The URL must be absolute, because Django accepts `not a url`
+       as a relative path. The reduced path must pass the check too, because
+       `http://testserver/\evil.example/` reduces to a path browsers treat
+       as another host. A separate ordinary test covers six malformed cases
+       (empty, relative, `javascript:`, a broken IPv6 host, no path,
+       backslash), so the approved test wasn't changed. The regression run
+       of `wishlist`, `products`, `orders` and `accounts` passed (551
+       tests).
+    3. Signed-out visitors see the detail-page button as a "Save to
+       wishlist" link to sign in, with `next` set to the product's URL. The
+       test replaced Phase 1's `test_detail_shows_no_wishlist_button_when_signed_out`,
+       which asserted the opposite. It checks for a plain `<a>` with no
+       `hx-*` attributes and a `next` equal to `get_absolute_url()`. It went
+       RED because no link existed. GREEN added an `{% else %}` branch to
+       `_wishlist_button.html`. The same regression run passed (551 tests);
+       the count didn't change because one test replaced another.
+  - The rest was built and tested the normal way:
+    - `RemoveWishlistItemView` moved onto `HtmxLoginRequiredMixin`, so all
+      three mutating endpoints are covered. `WishlistView` keeps the
+      standard redirect. The module docstring now describes the mixin.
+    - New tests: a signed-out HTMX POST to each of the three endpoints gets
+      the `HX-Redirect`, and the wishlist doesn't change; a signed-out GET
+      to each one gets the standard redirect and changes nothing; and the
+      cart's `orders:add` still gives a signed-out HTMX request its old
+      302, which confirms the cart wasn't changed.
+  - `ruff format` and `ruff check` were clean, and the full suite passed
+    (578 tests).
+  - Before handing over the browser steps, the agent checked that signing
+    out doesn't replace the CSRF cookie. It doesn't: CSRF is cookie-based,
+    so the expired-session clicks reach the wishlist views instead of
+    failing with a 403.
+  - The user ran the manual browser check, and every step passed:
+    - the signed-out "Save to wishlist" link returning to the product after
+      sign-in, including on an unavailable product
+    - an expired-session click on "Save to wishlist" and on "Saved —
+      remove" sending the whole page to sign-in and back, with nothing
+      changed
+    - an expired-session click on Remove on My Wishlist returning to
+      `/wishlist/` with the row still there
+    - the cart still showing the old behavior (left as a follow-up)
+    - signed-in save, unsave and remove still working
+  - Database cleanup:
+    - The agent backed up the working database to the scratchpad, extracted
+      `HEAD:db.sqlite3` (unchanged since the Phase 1 commit), and diffed the
+      schema and every table row by row, including `sqlite_sequence`.
+    - The schema was identical, and every committed row was still present.
+      The only changes came from verification: an empty wishlist (id 2,
+      user 3), one session, user 3's `last_login`, and the counters for
+      `orders_cartitem` (8 → 9), `wishlist_wishlist` (1 → 2) and
+      `wishlist_wishlistitem` (3 → 10). The wishlist and cart items created
+      during verification had already been removed in the browser.
+    - As the user asked, the agent cleaned up first and restored second. In
+      one transaction it deleted the wishlist and the session, set
+      `last_login` back, and set the three counters back. A re-diff showed
+      zero differences in any table or counter. Then it restored
+      `db.sqlite3` with `git restore`. The file's SHA-256 matches the
+      committed copy, `pragma integrity_check` is `ok`, the wishlist
+      migration is still recorded as applied, and `git status` no longer
+      lists the file.
+- **Deviations:**
+  - The user overrode no recommendations. Every TDD checkpoint was approved
+    as presented, including the agent's choices of status 200, a relative
+    `next`, the "Save to wishlist" label for visitors, and the canonical
+    product URL for `next`.
+  - The user added two requirements: behavior 2 had to use Django's URL
+    validation utility and send malformed URLs safely to the wishlist page.
+    Cleanup had to verify rows and ID counters after cleaning and before
+    restoring, which Phase 3 hadn't done.
+  - No follow-up questions from the agent.
+- **Sideways:**
+  - Both of the larger regression runs went past the 120-second tool
+    timeout, and the agent ended its turn while they ran in the background.
+    Twice the user had to ask for the results (prompts 7 and 10). The first
+    time, the output file held only the targeted run's line ("10 passed"),
+    and the agent waited for the full summary instead of reporting that
+    line as the regression result.
+  - Prompt 6, "Tool loaded.", arrived after the agent loaded the `Monitor`
+    tool to wait on that background run. It wasn't an instruction, and the
+    agent kept waiting.
+  - The agent first wrote a signed-in GET test over all three endpoints,
+    then saw that it duplicated `test_get_is_refused` and
+    `test_remove_item_refuses_get` and deleted it before running the full
+    suite.
+  - Cleaning the database removed the verification session, so the user's
+    browser was signed out.
+
 ## 2026-12-09 — Customer wishlist: Phase 3, remove from the wishlist page (with `/implement` and `/tdd`)
 
 One Claude Code session on Dec 9, 2026, started after `/clear`. Prompts are

@@ -1,5 +1,6 @@
 {# The product-page wishlist control. Include with is_saved=<bool>; each #}
 {# button posts to its own repeat-safe endpoint and swaps itself in place. #}
+{# Signed-out visitors get a sign-in link back to the product instead. #}
 {% if user.is_authenticated %}
   {% if is_saved %}
     <button
@@ -20,4 +21,10 @@
       Save to wishlist
     </button>
   {% endif %}
+{% else %}
+  {# Visitors are prompted to sign in, then return here — a plain link, no HTMX. #}
+  <a href="{% url 'accounts:login' %}?next={{ product.get_absolute_url|urlencode }}"
+     class="btn btn-outline btn-secondary btn-sm">
+    Save to wishlist
+  </a>
 {% endif %}
