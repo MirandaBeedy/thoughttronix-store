@@ -12,10 +12,22 @@ server always does what the button the customer clicked said.
 from django.contrib.auth.mixins import LoginRequiredMixin
 from django.shortcuts import get_object_or_404, render
 from django.views import View
+from django.views.generic import TemplateView
 
 from products.models import Product
 
 from .models import Wishlist
+
+
+class WishlistView(LoginRequiredMixin, TemplateView):
+    """The My Wishlist page — the signed-in user's saved products."""
+
+    template_name = "wishlist/wishlist.html"
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        context["items"] = Wishlist.for_user(self.request.user).items_newest_first()
+        return context
 
 
 class WishlistButtonView(LoginRequiredMixin, View):

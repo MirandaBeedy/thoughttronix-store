@@ -28,6 +28,145 @@ Each entry has this shape:
     - **Deviations:** recommendations overridden, follow-up questions asked
     - **Sideways:** failures, wrong turns, and how they were caught
 
+## 2026-12-09 — Customer wishlist: Phase 2, the My Wishlist page (with `/tdd`)
+
+One Claude Code session on Dec 9, 2026, started after `/clear`. Prompts are
+quoted word for word, with paragraph breaks joined. The session built Phase 2
+of `plans/wishlist.md` with the project's `tdd` skill for three behaviors,
+guided the user's manual browser check, cleaned up the data it left behind,
+and restored `db.sqlite3` to the Phase 1 commit. No `seed`, no database reset,
+no commits, and Phase 3 was not started.
+
+### Prompts
+1. "/tdd @prd/wishlist.md @plans/wishlist.md implement phase 2"
+2. "I approve all three TDD candidates. Proceed with the first behavior,
+   following the TDD skill and stopping at each required approval
+   checkpoint."
+3. "I approve this test as the definition of behavior 1. Proceed with the
+   minimum implementation needed to make it pass, rerun the test, and run
+   the relevant regression tests. Stop for approval before moving to
+   behavior 2."
+4. "Behavior 1 is approved. The implementation correctly provides per-user
+   isolation and newest-first ordering rather than simply satisfying the
+   test. The temporary markup and lazy wishlist creation are acceptable.
+   Proceed with behavior 2 and stop at the RED approval checkpoint."
+5. "The test is a good candidate, but please strengthen the assertions to
+   verify that the Unavailable badge appears specifically in the unavailable
+   product's row and not in the available product's row. Keep the test
+   focused on observable behavior. Rerun the test and show me the RED result
+   before implementation." *(correction)*
+6. "I approve the revised test as the definition of behavior 2. The per-row
+   ID is acceptable. Proceed with the minimum implementation needed to make
+   the test pass, rerun the test and relevant regression tests, and stop for
+   approval before moving to behavior 3."
+7. "Behavior 2 is approved. The implementation correctly reflects the
+   product's actual availability and satisfies the business requirement.
+   Proceed with behavior 3 and stop at the RED approval checkpoint."
+8. "I approve this test as the definition of behavior 3. The heading text
+   and element IDs are acceptable. Proceed with the minimum implementation
+   needed to make the test pass, rerun the test and relevant regression
+   tests, and stop for approval before completing the remaining Phase 2
+   requirements."
+9. "Behavior 3 is approved. The implementation correctly handles the empty
+   wishlist state. Proceed with the remaining Phase 2 acceptance criteria
+   using the normal implementation and testing process. The catalog test
+   adjustment is approved, provided it still verifies that product cards
+   have no wishlist buttons. Run the formatter, linter, and full test suite.
+   Wait for manual browser verification before logging or committing the
+   phase. Do not begin Phase 3."
+10. "How can I manually verify this phase in the browser?"
+11. "All Phase 2 manual browser verification tests passed. Clean up the
+    temporary wishlist items, cart changes, and sessions created during
+    manual verification. Compare the database against the Phase 1 committed
+    version and preserve all preexisting data. Do not run seed or reset the
+    database. Report the cleanup results before committing."
+12. "Restore db.sqlite3 to the Phase 1 committed version. Confirm the
+    database is no longer listed as modified and that all Phase 2
+    implementation files remain intact."
+13. "Append a session log to PROMPTS.md at the repo root, under today's
+    date, newest entry at the top. Record every prompt I gave you this
+    session, in order, including any corrections. End the entry with a short
+    summary: the outcome, any places where I deviated from a recommended
+    answer or asked follow-up questions, and anything that went sideways."
+
+### Summary
+- **Outcome:**
+  - The agent proposed three TDD behaviors and the user approved all three.
+    Each went RED on an assertion, was approved, got minimal code to go
+    GREEN, and had a regression run:
+    1. The page lists only the signed-in user's items, newest first.
+       `WishlistView` (login-required `TemplateView`) puts
+       `Wishlist.for_user(request.user).items_newest_first()` in the context.
+    2. Unavailable products stay listed with an "Unavailable" badge, checked
+       per row. Rows carry `id="wishlist-item-<pk>"`, and the test parses the
+       page with Django's `django.test.html.parse_html` (no new dependency).
+    3. An empty wishlist shows "Your wishlist is empty" and a catalog link,
+       checked inside `#wishlist-contents` only, because the navbar already
+       links to the catalog.
+  - The rest was built and tested the normal way:
+    - `wishlist:list` at `/wishlist/`, `templates/wishlist/wishlist.html`
+      (extends `base.html`), and
+      `templates/wishlist/partials/_wishlist_contents.html`.
+    - Each row has the image (`_product_image.html`, with the placeholder
+      fallback), the linked name, the price, the badge, and the unchanged
+      `orders/partials/_add_button.html`.
+    - The empty state matches the cart's style.
+    - A plain "Wishlist" navbar link for signed-in users, with no count.
+  - Opening the page creates the user's wishlist if needed, like `CartView`.
+    The user accepted this.
+  - New tests: the sign-in redirect, the row's image, link and price, the
+    add-to-cart button (disabled when unavailable, showing the in-cart
+    quantity), the product staying saved after add-to-cart, staff and
+    superuser isolation, no Django admin registration, the navbar link for
+    each role and its absence when signed out, and the partial not
+    extending `base.html`.
+  - `ruff format` and `ruff check` were clean, and the full suite passed
+    (552 tests).
+  - The user ran the manual browser check, and every step passed.
+  - Cleanup:
+    - The agent backed up the database and diffed every table against
+      `HEAD:db.sqlite3`. Only verification changes showed up: one session,
+      cart item 9, wishlist 2 with items 5 and 6, and `customer`'s
+      `last_login`.
+    - One guarded transaction removed those rows, restored `last_login`, and
+      reset the `sqlite_sequence` counters.
+    - A re-diff showed identical rows and counters, and `integrity_check`
+      returned `ok`.
+    - The user then had `db.sqlite3` restored from git. It is byte-identical
+      to the Phase 1 commit, and checksums confirmed the Phase 2 files were
+      untouched.
+- **Deviations:**
+  - The user rejected the agent's first behavior 2 test, which counted badge
+    spans across the whole page, and asked for row-scoped assertions
+    instead.
+  - The user approved the Phase 1 catalog test change on one condition: it
+    must still verify that product cards have no wishlist buttons. The test
+    now checks for both button labels and both add and remove URLs, instead
+    of banning `/wishlist/` from the page.
+  - The user held logging and committing until after the manual browser
+    check.
+  - The user asked one follow-up question, how to verify the phase in the
+    browser.
+  - The agent offered two options for `db.sqlite3`: leave it out of the
+    commit or restore it. The user chose restore.
+- **Sideways:**
+  - The agent's first Python edit to `wishlist/views.py` used Windows'
+    default cp1252 encoding and wrote the new docstring's em dash as byte
+    `0x97`. The first test run hit a `SyntaxError`. The agent fixed the byte
+    and wrote all later edits as explicit UTF-8.
+  - The first run of the revised behavior 2 test failed with "no row for
+    EchoPatch". That was missing scaffolding, not a real RED. The agent added
+    the row ids and re-ran before presenting RED.
+  - Phase 1's `test_catalog_has_no_wishlist_buttons` asserted that
+    `/wishlist/` never appears on the catalog page, which the new navbar
+    link breaks. The agent flagged this before building the navbar, and it
+    was adjusted with approval.
+  - The full suite ran past the 120-second tool timeout and finished in the
+    background (552 passed).
+  - After the cleanup, the data matched Phase 1, but the file still differed
+    from it byte for byte because SQLite had rearranged pages. Git kept
+    listing it as modified until the user had it restored from git.
+
 ## 2026-12-09 — Customer wishlist: Phase 1, save and unsave from the product page
 
 One Claude Code session on Dec 9, 2026, started after `/clear`. Prompts are

@@ -4,6 +4,7 @@ from http import HTTPStatus
 import pytest
 from django.contrib.auth import get_user_model
 from django.db import IntegrityError
+from django.test.html import Element, parse_html
 from django.urls import reverse
 from django.utils import timezone
 
@@ -360,8 +361,11 @@ def test_catalog_has_no_wishlist_buttons(client, customer, product):
 
     page = client.get(reverse("products:catalog")).content.decode()
 
+    # The navbar links to the wishlist page; product cards have no buttons.
     assert ADD_LABEL not in page
-    assert "/wishlist/" not in page
+    assert REMOVE_LABEL not in page
+    assert reverse("wishlist:add", args=[product.pk]) not in page
+    assert reverse("wishlist:remove", args=[product.pk]) not in page
 
 
 def test_staff_has_an_independent_wishlist(staff_user, customer, product):
@@ -376,3 +380,269 @@ def test_user_model_has_one_wishlist_accessor(customer):
     wishlist = Wishlist.for_user(customer)
 
     assert get_user_model().objects.get(pk=customer.pk).wishlist == wishlist
+
+
+# --- The My Wishlist page ---------------------------------------------------
+
+
+def list_url():
+    return reverse("wishlist:list")
+
+
+def test_wishlist_page_lists_only_own_items_newest_first(
+    client, customer, other_customer, wishlist, product, unavailable_product, category
+):
+    others_only = Product.objects.create(
+        name="Murmur Earbuds",
+        slug="murmur-earbuds",
+        price="89.00",
+        category=category,
+    )
+    now = timezone.now()
+    for saved, days_ago in [(product, 3), (unavailable_product, 1)]:
+        item = wishlist.add(saved)
+        item.added_at = now - timedelta(days=days_ago)
+        item.save()
+    Wishlist.for_user(other_customer).add(others_only)
+    client.force_login(customer)
+
+    response = client.get(list_url())
+
+    assert response.status_code == HTTPStatus.OK
+    page = response.content.decode()
+    assert others_only.name not in page
+    assert unavailable_product.name in page
+    assert product.name in page
+    assert page.index(unavailable_product.name) < page.index(product.name)
+
+
+def find_element(node, predicate):
+    """The first element in a parsed HTML tree matching ``predicate``."""
+    if isinstance(node, str):
+        return None
+    if isinstance(node, Element) and predicate(node):
+        return node
+    for child in node.children:
+        found = find_element(child, predicate)
+        if found is not None:
+            return found
+    return None
+
+
+def wishlist_row(page, item):
+    """The parsed row element for one wishlist item."""
+    row_id = f"wishlist-item-{item.pk}"
+    row = find_element(
+        parse_html(page), lambda el: dict(el.attributes).get("id") == row_id
+    )
+    assert row is not None, f"no row for {item}"
+    return row
+
+
+def has_unavailable_badge(row):
+    """Whether the row holds a DaisyUI badge whose text is "Unavailable"."""
+
+    def is_badge(el):
+        classes = (dict(el.attributes).get("class") or "").split()
+        text = "".join(c for c in el.children if isinstance(c, str)).strip()
+        return "badge" in classes and text == "Unavailable"
+
+    return find_element(row, is_badge) is not None
+
+
+def test_wishlist_page_badges_unavailable_products(
+    client, customer, wishlist, product, unavailable_product
+):
+    available_item = wishlist.add(product)
+    unavailable_item = wishlist.add(unavailable_product)
+    client.force_login(customer)
+
+    page = client.get(list_url()).content.decode()
+
+    unavailable_row = wishlist_row(page, unavailable_item)
+    available_row = wishlist_row(page, available_item)
+    assert unavailable_product.name in str(unavailable_row)
+    assert product.name in str(available_row)
+    assert has_unavailable_badge(unavailable_row)
+    assert not has_unavailable_badge(available_row)
+
+
+def element_by_id(page, element_id):
+    """The parsed element with the given id (asserting it exists)."""
+    element = find_element(
+        parse_html(page), lambda el: dict(el.attributes).get("id") == element_id
+    )
+    assert element is not None, f"no element with id {element_id!r}"
+    return element
+
+
+def test_empty_wishlist_shows_the_empty_state(client, customer):
+    client.force_login(customer)
+
+    page = client.get(list_url()).content.decode()
+
+    contents = element_by_id(page, "wishlist-contents")
+    catalog_link = find_element(
+        contents,
+        lambda el: (
+            el.name == "a"
+            and dict(el.attributes).get("href") == reverse("products:catalog")
+        ),
+    )
+    no_rows = find_element(
+        contents,
+        lambda el: (dict(el.attributes).get("id") or "").startswith("wishlist-item-"),
+    )
+    assert "Your wishlist is empty" in str(contents)
+    assert catalog_link is not None
+    assert no_rows is None
+
+
+def test_wishlist_page_requires_sign_in(client):
+    response = client.get(list_url())
+
+    assert response.status_code == HTTPStatus.FOUND
+    assert response.url.startswith(reverse("accounts:login"))
+
+
+def test_wishlist_row_shows_image_linked_name_and_price(
+    client, customer, wishlist, product
+):
+    item = wishlist.add(product)
+    client.force_login(customer)
+
+    row = wishlist_row(client.get(list_url()).content.decode(), item)
+
+    image = find_element(row, lambda el: el.name == "img")
+    name_link = find_element(
+        row,
+        lambda el: (
+            el.name == "a"
+            and dict(el.attributes).get("href") == product.get_absolute_url()
+            and product.name in str(el)
+        ),
+    )
+    assert image is not None
+    assert dict(image.attributes)["src"] == product.display_image_url
+    assert name_link is not None
+    assert "$349.99" in str(row)
+
+
+def test_wishlist_rows_use_the_add_to_cart_button(
+    client, customer, wishlist, product, unavailable_product
+):
+    available_item = wishlist.add(product)
+    unavailable_item = wishlist.add(unavailable_product)
+    client.force_login(customer)
+
+    page = client.get(list_url()).content.decode()
+
+    available_row = str(wishlist_row(page, available_item))
+    unavailable_row = str(wishlist_row(page, unavailable_item))
+    assert reverse("orders:add", args=[product.pk]) in available_row
+    assert "Add to cart" in available_row
+    # Unavailable products follow the button's existing rule: disabled.
+    assert reverse("orders:add", args=[unavailable_product.pk]) not in unavailable_row
+    assert "disabled" in unavailable_row
+
+
+def test_wishlist_row_shows_the_quantity_already_in_the_cart(
+    client, customer, wishlist, product, cart_item
+):
+    item = wishlist.add(product)
+    client.force_login(customer)
+
+    row = str(wishlist_row(client.get(list_url()).content.decode(), item))
+
+    assert "In cart (2)" in row
+
+
+def test_adding_to_the_cart_leaves_the_product_on_the_wishlist(
+    client, customer, wishlist, product
+):
+    item = wishlist.add(product)
+    client.force_login(customer)
+
+    response = client.post(
+        reverse("orders:add", args=[product.pk]), headers={"HX-Request": "true"}
+    )
+
+    assert response.status_code == HTTPStatus.OK
+    assert CartItem.objects.filter(cart__user=customer, product=product).exists()
+    assert wishlist.contains(product)
+    wishlist_row(client.get(list_url()).content.decode(), item)
+
+
+@pytest.mark.parametrize("role", ["staff", "superuser"])
+def test_staff_and_superusers_see_only_their_own_wishlist(
+    client, wishlist, product, unavailable_product, role
+):
+    User = get_user_model()
+    if role == "staff":
+        user = User.objects.create_user(username="clerk", password="x", is_staff=True)
+    else:
+        user = User.objects.create_superuser(username="boss", password="x")
+    wishlist.add(product)
+    Wishlist.for_user(user).add(unavailable_product)
+    client.force_login(user)
+
+    page = client.get(list_url()).content.decode()
+
+    assert unavailable_product.name in page
+    assert product.name not in page
+
+
+def test_wishlist_is_not_in_the_django_admin():
+    from django.contrib import admin
+
+    assert Wishlist not in admin.site._registry
+    assert WishlistItem not in admin.site._registry
+
+
+def navbar(page):
+    """The parsed navbar element of a full page."""
+    return find_element(parse_html(page), lambda el: el.name == "nav")
+
+
+@pytest.mark.parametrize("role", ["customer", "staff", "superuser"])
+def test_navbar_links_to_the_wishlist_for_signed_in_users(client, product, role):
+    User = get_user_model()
+    if role == "customer":
+        user = User.objects.create_user(username="shopper", password="x")
+    elif role == "staff":
+        user = User.objects.create_user(username="clerk", password="x", is_staff=True)
+    else:
+        user = User.objects.create_superuser(username="boss", password="x")
+    client.force_login(user)
+
+    nav = navbar(client.get(reverse("products:catalog")).content.decode())
+
+    link = find_element(
+        nav,
+        lambda el: el.name == "a" and dict(el.attributes).get("href") == list_url(),
+    )
+    assert link is not None
+    # No item count: the link's text is just its label.
+    assert "".join(c for c in link.children if isinstance(c, str)).strip() == (
+        "Wishlist"
+    )
+
+
+def test_navbar_has_no_wishlist_link_when_signed_out(client, product):
+    page = client.get(reverse("products:catalog")).content.decode()
+
+    assert list_url() not in str(navbar(page))
+
+
+def test_wishlist_contents_partial_does_not_extend_base(rf, customer):
+    from django.template.loader import render_to_string
+
+    request = rf.get("/")
+    request.user = customer
+
+    html = render_to_string(
+        "wishlist/partials/_wishlist_contents.html", {"items": []}, request=request
+    )
+
+    assert "<html" not in html
+    assert "Your wishlist is empty" in html

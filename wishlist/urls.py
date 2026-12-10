@@ -5,6 +5,7 @@ from . import views
 app_name = "wishlist"
 
 urlpatterns = [
+    path("wishlist/", views.WishlistView.as_view(), name="list"),
     # Product-page actions — keyed by product pk, return the button partial.
     path("wishlist/add/<int:pk>/", views.AddToWishlistView.as_view(), name="add"),
     path(
